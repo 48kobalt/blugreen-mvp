@@ -68,12 +68,16 @@ resource project 'Microsoft.CognitiveServices/accounts/projects@2025-06-01' = {
   properties: {}
 }
 
-// One at a time; the account rejects parallel deployment changes.
+// One at a time, and after the project: the account rejects parallel changes
+// ("Another operation is in progress").
 @batchSize(1)
 resource deployments 'Microsoft.CognitiveServices/accounts/deployments@2025-06-01' = [
   for m in modelDeployments: {
     parent: account
     name: m.name
+    dependsOn: [
+      project
+    ]
     sku: {
       name: m.skuName
       capacity: m.capacity
