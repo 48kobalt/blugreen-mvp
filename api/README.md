@@ -1,0 +1,87 @@
+# BluGreen MVP API
+
+Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4) over the environment's PostgreSQL database. Every route is under `/api`; the Static Web App forwards `/api/*` here.
+
+## How it fits together
+
+- **Sign-in** is the Microsoft Entra External ID tenant. The web app sends the user's access token as `Authorization: Bearer …`; the API checks its signature, issuer, audience and the `access_as_user` scope, then identifies the person by the token's `oid`. Nothing about roles comes from the token.
+- **Accounts** are created on the first call (sign-up stays open). Every account is a student. An account becomes an instructor when the admin issues it an instructor key. Admins are the External ID object IDs in `ADMIN_EXTERNAL_IDS`.
+- **Database** sign-in uses the API's managed identity (`id-api-blugreen-mvp-<env>`), which is a PostgreSQL Entra administrator; there is no password. The schema lives in `db/migrations/*.sql` and is applied automatically the first time the API touches the database (set `DB_AUTO_MIGRATE=false` to stop that). `api-deploy` calls `/api/health` after deploying, which applies new migrations straight away.
+
+### Switching portals
+
+- **Student to instructor:** `POST /api/portal/instructor` with `{ "key": "123456" }`. The key is the account's own secret 6-digit instructor key, stored only as a scrypt hash. A match returns `portalSession`, which the web app keeps for the browser session (sessionStorage) and sends as `X-Portal-Session` on every `/api/instructor/*` call. It lasts 12 hours.
+- Five wrong keys in a row lock the key for 15 minutes (`423`); the admin can unlock it. Parallel guesses are serialized, so the limit holds.
+- **Instructor to student:** `DELETE /api/portal/instructor`. Student routes never need the key.
+- Issuing or resetting a key ends the account's open instructor sessions; revoking it also removes the instructor role.
+
+## Endpoints
+
+| Who | Route | What |
+| --- | --- | --- |
+| Anyone | `GET health` | Database check (and migrations) |
+| Signed in | `GET, PATCH me` | The account, its roles and key status; set display name |
+| | `GET, PUT me/student-profile` | Handicap, hand, home course, goals |
+| | `POST, DELETE portal/instructor` | Open the instructor portal with the key / go back to student |
+| | `GET instructors?q=`, `GET instructors/{id}` | Find instructors by name or place; profile and lesson catalogue |
+| | `GET, PUT, DELETE me/instructor` | Your instructor (one at a time); `PUT { instructorId }` asks to join |
+| | `GET, POST me/lessons`, `GET, PATCH me/lessons/{id}` | Your lessons; request one from your instructor's catalogue; cancel |
+| | `GET, POST me/notes`, `PATCH, DELETE me/notes/{id}` | Your golf notes (yours and your instructor's); `?lessonId=` filters |
+| Instructor (key) | `GET, PUT instructor/profile` | Bio, location, specialties, certifications |
+| | `GET, POST instructor/lesson-types`, `PATCH, DELETE …/{id}` | Lesson catalogue (`DELETE` retires a lesson type) |
+| | `GET instructor/students`, `GET, PATCH, DELETE instructor/students/{studentId}` | Students and requests; `PATCH { "status": "active" }` accepts |
+| | `GET, POST instructor/students/{studentId}/notes` | That student's notes |
+| | `GET, POST instructor/lessons`, `GET, PATCH instructor/lessons/{id}` | Lessons; book one directly; schedule, decline, complete, cancel |
+| Admin | `GET manage/users?q=` | Accounts, roles and key status |
+| | `POST, DELETE manage/users/{id}/instructor-key` | Issue or reset (returns the key once) / revoke |
+| | `POST manage/users/{id}/instructor-key/unlock` | Clear a lockout |
+| | `POST manage/seed` | Dev only: load sample data; `{ "reset": true }` reloads it |
+
+Admin routes are under `manage/` because Azure Functions reserves routes that start with `admin`. Errors are `{ "error": { "code", "message", "details" } }`.
+
+Golf notes hold the transcript text (`source: "speech"` or `"typed"`) and, optionally, the blob path of the recording. Turning audio into text (Azure Speech) is not in this API yet.
+
+## Dev sample data
+
+Two instructors (Alex Rivera, Morgan Lee), four students, lesson catalogues, lessons and notes. Every sample account is flagged `is_seed`; a reset deletes those accounts and everything attached to them and leaves real accounts alone. Loading twice adds nothing.
+
+- In Dev, as an admin: `POST /api/manage/seed` (or `{ "reset": true }`). The response lists the sample accounts and the two instructors' keys.
+- To sign in as a sample person, create a test login in the Dev External ID tenant with that person's sample email. On its first sign-in it takes over the sample account. Sample emails come from `SEED_EMAIL_TEMPLATE` (`{name}` is `alex`, `morgan`, `jamie`, `taylor`, `casey`, `riley`); the default is `{name}@seed.blugreengolf.com`, so to receive the sign-up code use an address you own, for example `you+{name}@gmail.com`.
+- Seeding is refused unless `BLUGREEN_ENV` is `dev` or `local`.
+
+## Settings
+
+| Setting | Where it comes from |
+| --- | --- |
+| `BLUGREEN_ENV`, `POSTGRES_HOST`, `POSTGRES_DATABASE`, `POSTGRES_USER`, `AZURE_CLIENT_ID` | `infra/main.bicep` |
+| `AUTH_AUTHORITY` | `https://<subdomain>.ciamlogin.com/<tenant id>` of the External ID tenant (`authAuthority` param) |
+| `AUTH_AUDIENCE` | The API app registration's client ID; comma-separate to accept more (`authAudience`) |
+| `AUTH_REQUIRED_SCOPE` | `access_as_user` (`authRequiredScope`) |
+| `ADMIN_EXTERNAL_IDS` | Your own `oid` in the External ID tenant (`adminExternalIds`) |
+| `SEED_EMAIL_TEMPLATE` | Optional (`seedEmailTemplate`) |
+| `DATABASE_URL` | Local only: a password connection string instead of Entra sign-in |
+| `AUTH_DEV_BYPASS` | Local only (`BLUGREEN_ENV=local`): trust `X-Dev-User: <id>\|<email>\|<name>` instead of a token |
+
+Until `AUTH_AUTHORITY` and `AUTH_AUDIENCE` are set, signed-in routes answer `503 auth_not_configured`; `health` still works.
+
+## Working locally
+
+```bash
+cd api
+npm install
+npm test                      # needs PostgreSQL; TEST_DATABASE_URL, default postgres://dev:dev@localhost:5432/blugreen_test
+npm run build
+cp local.settings.example.json local.settings.json
+npm start                     # needs Azure Functions Core Tools 4
+```
+
+Against Azure from your machine (your IP in `postgresAllowedIpRanges`, you as a PostgreSQL Entra admin, `az login`):
+
+```bash
+POSTGRES_HOST=psql-blugreen-mvp-dev.postgres.database.azure.com POSTGRES_USER='<your sign-in name>' \
+  BLUGREEN_ENV=dev npm run db:seed        # or db:migrate, db:seed:reset
+```
+
+## Deploying
+
+**Actions > api-deploy > Run workflow**, environment `dev`. It builds, deploys to `func-blugreen-mvp-dev`, starts PostgreSQL if it is stopped, and waits for `/api/health` to answer 200. `api-ci` runs the tests on every pull request that touches `api/`.

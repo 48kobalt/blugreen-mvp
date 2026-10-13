@@ -1,0 +1,84 @@
+name: api-deploy
+
+# Manual: builds the API and deploys it to the environment's Function App, then calls
+# /api/health, which also applies any new database migrations. Dev may deploy from any
+# branch; prod (when added) from main only.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options:
+          - dev
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.environment == 'dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      APP: func-blugreen-mvp-${{ inputs.environment }}
+      SERVER: psql-blugreen-mvp-${{ inputs.environment }}
+      RG: rg-blugreen-mvp-${{ inputs.environment }}-centralus
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - name: Build
+        working-directory: api
+        run: |
+          npm ci
+          npm run build
+          # The package: compiled code, migrations, host.json and production dependencies only.
+          mkdir -p ../package
+          cp -r dist db host.json package.json package-lock.json ../package/
+          cd ../package && npm ci --omit=dev
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy
+        uses: Azure/functions-action@v1
+        with:
+          app-name: ${{ env.APP }}
+          package: package
+
+      # Dev's database is stopped every night; the health check needs it.
+      - name: Start PostgreSQL if stopped
+        run: |
+          state=$(az postgres flexible-server show -g "$RG" -n "$SERVER" --query state -o tsv)
+          echo "PostgreSQL state: $state"
+          if [ "$state" = "Stopped" ]; then
+            az postgres flexible-server start -g "$RG" -n "$SERVER"
+          fi
+
+      - name: Health check (applies migrations)
+        run: |
+          host=$(az functionapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o body.json -w '%{http_code}' "https://$host/api/health" || true)
+            echo "Attempt $i: HTTP $code $(cat body.json 2>/dev/null)"
+            [ "$code" = "200" ] && exit 0
+            sleep 20
+          done
+          exit 1

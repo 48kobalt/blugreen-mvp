@@ -1,6 +1,6 @@
 # blugreen-mvp
 
-Azure resources and, later, code for the BluGreen AI MVP: a mobile web app where students and instructors sign in, record lessons, message each other and ask the golf assistant.
+Azure resources and code for the BluGreen AI MVP: a mobile web app where students and instructors sign in, record lessons, message each other and ask the golf assistant.
 
 The landing zone (management groups, policy, budgets, the GitHub deployment identities) lives in [`48kobalt/blugreen-platform`](https://github.com/48kobalt/blugreen-platform). Student and instructor accounts live in a separate Microsoft Entra External ID tenant, created in the portal, and are not managed here.
 
@@ -66,6 +66,10 @@ Then set `assignRoles = true` and run the deploy again.
 - **Deploy:** **Actions > mvp-deploy > Run workflow**, environment `dev`. Dev may run from any branch, so a change can be tried before merging; Prod (when added) runs from `main` only. It starts PostgreSQL first if it is stopped.
 - **PostgreSQL nightly stop:** `dev-postgres-schedule` stops `psql-blugreen-mvp-dev` at 05:00 UTC every night (it runs from `main` only, after merge). Before testing, run it by hand with action `start`. A stopped server still bills storage, and Azure restarts it on its own after 7 days; the next night's run stops it again.
 
+## The API
+
+`api/` is the backend: Azure Functions in TypeScript over PostgreSQL, with sign-in through the External ID tenant, the student and instructor portals, the instructor key, admin endpoints and Dev sample data. See [`api/README.md`](api/README.md). To turn on sign-in, fill in `authAuthority`, `authAudience` and `adminExternalIds` in the parameter file and run `mvp-deploy`.
+
 ## Things to know
 
 - **Names are global.** Storage, Key Vault, Foundry, Search, SignalR, PostgreSQL and the Function App names must be unique across Azure. If one is taken, the deploy fails on that resource and its name in `infra/main.bicep` needs a change.
@@ -73,7 +77,7 @@ Then set `assignRoles = true` and run the deploy again.
 - **AI Search Free** allows one Free service per subscription, 50 MB of storage and three indexes.
 - **Flex Consumption as a linked Static Web Apps API** works for `/api/*` routes, but Microsoft does not list Flex Consumption among supported plans, and `rolesSource` calls are reported not to forward. The MVP keeps roles in PostgreSQL, so it does not use `rolesSource`. If linking fails, set `linkApiToStaticWebApp = false` and call the Function App directly.
 - **Model and region:** if `gpt-4.1-mini`, the embedding model or Speech fast transcription is not offered in Central US, set `aiServicesLocation = 'eastus2'` (already allowed by policy).
-- **Not done by this template:** deploying the web app and API code, the External ID tenant and its app registrations, and creating the PostgreSQL tables.
+- **Not done by this template:** deploying the web app and API code (the API deploys with `api-deploy`; see [`api/README.md`](api/README.md)), and the External ID tenant and its app registrations. The API creates its own PostgreSQL tables.
 
 ## Local checks
 

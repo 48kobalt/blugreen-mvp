@@ -18,6 +18,14 @@ param assignRoles = false
 param adminObjectId = ''
 param adminPrincipalName = ''
 
+// Sign-in: the Dev External ID tenant (values in the project's mvp/external-id-dev.md).
+// authAuthority is https://blugreeniddev.ciamlogin.com/<tenant id>; authAudience is the
+// blugreen-api-dev client ID. adminExternalIds is your own oid in that tenant (sign in once,
+// then read it from the users list). Until these are set the API answers 503 to signed-in calls.
+param authAuthority = ''
+param authAudience = ''
+param adminExternalIds = ''
+
 param staticWebAppSku = 'Standard'
 param functionAlwaysReady = []
 param functionMaximumInstanceCount = 40

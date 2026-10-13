@@ -1,0 +1,33 @@
+{
+  "name": "blugreen-mvp-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BluGreen MVP API: Azure Functions (Node.js 22, TypeScript) over PostgreSQL",
+  "type": "module",
+  "main": "dist/src/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "func start",
+    "db:migrate": "node dist/scripts/migrate.js",
+    "db:seed": "node dist/scripts/seed.js",
+    "db:seed:reset": "node dist/scripts/seed.js --reset"
+  },
+  "dependencies": {
+    "@azure/functions": "4.16.5",
+    "@azure/identity": "4.13.3",
+    "jose": "6.2.12",
+    "pg": "8.23.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  }
+}

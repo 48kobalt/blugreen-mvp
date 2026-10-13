@@ -1,0 +1,47 @@
+// Settings the API reads. In Azure they are Function App settings from infra/main.bicep;
+// locally they come from local.settings.json or the shell.
+
+function list(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function config() {
+  const env = process.env.BLUGREEN_ENV ?? 'local';
+  return {
+    env,
+    // Dev and local may load and reset sample data; Prod never can.
+    allowsSeed: env === 'dev' || env === 'local',
+    database: {
+      // Local only: a plain connection string with a password.
+      url: process.env.DATABASE_URL,
+      host: process.env.POSTGRES_HOST,
+      database: process.env.POSTGRES_DATABASE ?? 'blugreen',
+      user: process.env.POSTGRES_USER,
+      autoMigrate: process.env.DB_AUTO_MIGRATE !== 'false',
+    },
+    auth: {
+      // The External ID authority, https://<subdomain>.ciamlogin.com/<tenant id>.
+      authority: process.env.AUTH_AUTHORITY?.replace(/\/+$/, ''),
+      // Accepted token audiences: the API app registration's client id and/or App ID URI.
+      audiences: list(process.env.AUTH_AUDIENCE),
+      // Optional delegated scope every token must carry, e.g. access_as_user.
+      requiredScope: process.env.AUTH_REQUIRED_SCOPE || undefined,
+      // Local only: trust an X-Dev-User header instead of a token.
+      devBypass: env === 'local' && process.env.AUTH_DEV_BYPASS === 'true',
+    },
+    // External ID object ids that are always admins (Ken's account).
+    adminExternalIds: list(process.env.ADMIN_EXTERNAL_IDS),
+    // Dev seed emails, e.g. "you+{name}@example.com", so test logins can claim seed accounts.
+    seedEmailTemplate: process.env.SEED_EMAIL_TEMPLATE || '{name}@seed.blugreengolf.com',
+    instructorKey: {
+      maxAttempts: 5,
+      lockMinutes: 15,
+    },
+    portalSessionHours: 12,
+  };
+}
+
+export type Config = ReturnType<typeof config>;
