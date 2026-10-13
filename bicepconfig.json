@@ -1,0 +1,29 @@
+{
+  "analyzers": {
+    "core": {
+      "enabled": true,
+      "rules": {
+        "no-hardcoded-env-urls": { "level": "error" },
+        "no-unused-params": { "level": "error" },
+        "no-unused-vars": { "level": "error" },
+        "no-unused-existing-resources": { "level": "error" },
+        "prefer-interpolation": { "level": "error" },
+        "secure-parameter-default": { "level": "error" },
+        "secure-secrets-in-params": { "level": "error" },
+        "outputs-should-not-contain-secrets": { "level": "error" },
+        "use-recent-api-versions": { "level": "warning" },
+        "use-recent-module-versions": { "level": "warning" },
+        "use-resource-id-functions": { "level": "warning" },
+        "use-safe-access": { "level": "warning" },
+        "explicit-values-for-loc-params": { "level": "warning" },
+        "no-loc-expr-outside-params": { "level": "warning" },
+        "max-params": { "level": "warning" },
+        "simplify-interpolation": { "level": "warning" },
+        "no-unnecessary-dependson": { "level": "warning" },
+        "use-stable-resource-identifiers": { "level": "warning" },
+        "use-stable-vm-image": { "level": "warning" },
+        "artifacts-parameters": { "level": "warning" }
+      }
+    }
+  }
+}
