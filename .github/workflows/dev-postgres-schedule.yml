@@ -1,0 +1,57 @@
+name: dev-postgres-schedule
+
+# Stops the Dev PostgreSQL server every night to save compute cost (storage is still billed).
+# Start it again with "Run workflow" and action "start" before testing.
+# Azure starts a stopped server on its own after 7 days; the next nightly run stops it again.
+on:
+  schedule:
+    # 05:00 UTC is 11 pm (CST) or midnight (CDT) in Central US.
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Start or stop the Dev PostgreSQL server
+        type: choice
+        options:
+          - start
+          - stop
+        default: start
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-postgres
+  cancel-in-progress: false
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SERVER: psql-blugreen-mvp-dev
+      RG: rg-blugreen-mvp-dev-centralus
+      ACTION: ${{ inputs.action || 'stop' }}
+    steps:
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start or stop
+        run: |
+          state=$(az postgres flexible-server show -g "$RG" -n "$SERVER" --query state -o tsv 2>/dev/null || true)
+          echo "PostgreSQL state: ${state:-not found}"
+          if [ -z "$state" ]; then
+            echo "Server not deployed yet; nothing to do."
+          elif [ "$ACTION" = "stop" ] && [ "$state" = "Ready" ]; then
+            az postgres flexible-server stop -g "$RG" -n "$SERVER"
+          elif [ "$ACTION" = "start" ] && [ "$state" = "Stopped" ]; then
+            az postgres flexible-server start -g "$RG" -n "$SERVER"
+          else
+            echo "Nothing to do."
+          fi

@@ -1,0 +1,62 @@
+name: mvp-validate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'infra/**'
+      - 'bicepconfig.json'
+      - '.github/workflows/mvp-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bicep
+        run: az bicep install
+
+      - name: Build
+        run: |
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          for p in infra/main.*.bicepparam; do
+            az bicep build-params --file "$p" --stdout > /dev/null
+          done
+
+      - name: Lint
+        run: |
+          for f in infra/main.bicep infra/modules/*.bicep; do
+            echo "::group::$f"
+            az bicep lint --file "$f"
+            echo "::endgroup::"
+          done
+
+  what-if-dev:
+    # The dev deployer only trusts the dev environment's OIDC subject, so this job runs in it.
+    # Its AZURE_* variables live on that environment.
+    needs: build-and-lint
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: What-if
+        run: |
+          az deployment sub what-if \
+            --location centralus \
+            --name "mvp-whatif-${{ github.run_id }}" \
+            --template-file infra/main.bicep \
+            --parameters infra/main.dev.bicepparam
