@@ -68,7 +68,7 @@ Then set `assignRoles = true` and run the deploy again.
 
 ## The API
 
-`api/` is the backend: Azure Functions in TypeScript over PostgreSQL, with sign-in through the External ID tenant, the student and instructor portals, the instructor key, admin endpoints and Dev sample data. See [`api/README.md`](api/README.md). To turn on sign-in, fill in `authAuthority`, `authAudience` and `adminExternalIds` in the parameter file and run `mvp-deploy`.
+`api/` is the backend: Azure Functions in TypeScript over PostgreSQL, with sign-in through the External ID tenant, the student and instructor portals, the instructor key, admin endpoints and Dev sample data. See [`api/README.md`](api/README.md). Dev's sign-in tenant is already filled in; add your own app account's object ID to `adminExternalIds` in the parameter file and run `mvp-deploy` to become the app admin.
 
 ## Things to know
 

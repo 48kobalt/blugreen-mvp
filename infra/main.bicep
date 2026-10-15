@@ -64,6 +64,9 @@ param authRequiredScope string = 'access_as_user'
 @description('External ID object IDs (oid) that are always app admins, comma-separated.')
 param adminExternalIds string = ''
 
+@description('Inbox that is emailed when someone applies to be an instructor, comma-separated. Empty sends to every app admin account\'s email.')
+param adminNotifyEmail string = ''
+
 @description('Dev sample-data emails, with {name} replaced by the sample person, so test logins can take over sample accounts. Empty uses the API default.')
 param seedEmailTemplate string = ''
 
@@ -409,6 +412,8 @@ module functionApp 'modules/function-app.bicep' = {
       AUTH_REQUIRED_SCOPE: authRequiredScope
       ADMIN_EXTERNAL_IDS: adminExternalIds
       SEED_EMAIL_TEMPLATE: seedEmailTemplate
+      ADMIN_NOTIFY_EMAIL: adminNotifyEmail
+      APP_BASE_URL: 'https://${staticWebApp.outputs.defaultHostName}'
     }
   }
 }

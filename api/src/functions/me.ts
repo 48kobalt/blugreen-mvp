@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { apply, latestApplication, withdraw } from '../lib/applications.js';
 import { db } from '../lib/db.js';
 import { closeInstructorPortal, keyStatus, openInstructorPortal, portalSessionValid } from '../lib/instructor-key.js';
-import { PORTAL_HEADER, route } from '../lib/http.js';
+import { created, PORTAL_HEADER, route } from '../lib/http.js';
 
 const STUDENT_PROFILE = `
   select handicap::float as handicap, dominant_hand as "dominantHand", home_course as "homeCourse", goals,
@@ -81,5 +82,24 @@ route('portal-instructor', 'portal/instructor', {
     handler: async ({ user }) => {
       await closeInstructorPortal(user.id);
     },
+  },
+});
+
+// Asking to become an instructor. The admin is emailed and, on approval, the key is emailed here.
+route('me-instructor-application', 'me/instructor-application', {
+  GET: {
+    access: 'user',
+    handler: async ({ user }) => latestApplication(user.id),
+  },
+  POST: {
+    access: 'user',
+    handler: async (ctx) => {
+      const { message } = await ctx.body(z.object({ message: z.string().trim().max(4000).optional() }));
+      return created(await apply(ctx.user, message || undefined));
+    },
+  },
+  DELETE: {
+    access: 'user',
+    handler: async ({ user }) => withdraw(user.id),
   },
 });

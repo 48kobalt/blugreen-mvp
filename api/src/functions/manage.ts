@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { config } from '../lib/config.js';
 import { db } from '../lib/db.js';
 import { id, route } from '../lib/http.js';
-import { issueKey, revokeKey, unlockKey } from '../lib/instructor-key.js';
+import { approve, issueAndSendKey, listApplications, reject } from '../lib/applications.js';
+import { revokeKey, unlockKey } from '../lib/instructor-key.js';
 import { seed } from '../lib/seed.js';
 
 // Admin endpoints for Ken's admin screen. ("manage", because Azure Functions reserves
@@ -35,10 +36,11 @@ route('manage-users', 'manage/users', {
 });
 
 route('manage-instructor-key', 'manage/users/{id}/instructor-key', {
-  // Issue or reset: makes the account an instructor and returns the new key. Shown once.
+  // Issue or reset: makes the account an instructor and emails it the new key. The response
+  // carries the key only if that email could not be sent.
   POST: {
     access: 'admin',
-    handler: async (ctx) => ({ instructorKey: await issueKey(id(ctx), ctx.user.id) }),
+    handler: async (ctx) => issueAndSendKey(id(ctx), ctx.user.id),
   },
   DELETE: {
     access: 'admin',
@@ -50,6 +52,34 @@ route('manage-instructor-key-unlock', 'manage/users/{id}/instructor-key/unlock',
   POST: {
     access: 'admin',
     handler: async (ctx) => unlockKey(id(ctx), ctx.user.id),
+  },
+});
+
+route('manage-instructor-applications', 'manage/instructor-applications', {
+  // ?status=pending (the default) | approved | rejected | withdrawn | all
+  GET: {
+    access: 'admin',
+    handler: async ({ query }) => {
+      const status = query.get('status') ?? 'pending';
+      return listApplications(status === 'all' ? null : status);
+    },
+  },
+});
+
+route('manage-instructor-application-approve', 'manage/instructor-applications/{id}/approve', {
+  POST: {
+    access: 'admin',
+    handler: async (ctx) => approve(id(ctx), ctx.user.id),
+  },
+});
+
+route('manage-instructor-application-reject', 'manage/instructor-applications/{id}/reject', {
+  POST: {
+    access: 'admin',
+    handler: async (ctx) => {
+      const { note } = await ctx.body(z.object({ note: z.string().trim().max(2000).optional() }));
+      return reject(id(ctx), ctx.user.id, note || undefined);
+    },
   },
 });
 

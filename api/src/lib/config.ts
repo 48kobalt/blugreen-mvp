@@ -34,6 +34,14 @@ export function config() {
     },
     // External ID object ids that are always admins (Ken's account).
     adminExternalIds: list(process.env.ADMIN_EXTERNAL_IDS),
+    // Where instructor applications are announced. Empty means every admin account's email.
+    adminNotifyEmails: list(process.env.ADMIN_NOTIFY_EMAIL),
+    // The web app, for links in emails.
+    appBaseUrl: (process.env.APP_BASE_URL ?? '').replace(/\/+$/, ''),
+    email: {
+      acsConnectionString: process.env.ACS_CONNECTION_STRING,
+      sender: process.env.ACS_EMAIL_SENDER,
+    },
     // Dev seed emails, e.g. "you+{name}@example.com", so test logins can claim seed accounts.
     seedEmailTemplate: process.env.SEED_EMAIL_TEMPLATE || '{name}@seed.blugreengolf.com',
     instructorKey: {

@@ -5,7 +5,8 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 ## How it fits together
 
 - **Sign-in** is the Microsoft Entra External ID tenant. The web app sends the user's access token as `Authorization: Bearer …`; the API checks its signature, issuer, audience and the `access_as_user` scope, then identifies the person by the token's `oid`. Nothing about roles comes from the token.
-- **Accounts** are created on the first call (sign-up stays open). Every account is a student. An account becomes an instructor when the admin issues it an instructor key. Admins are the External ID object IDs in `ADMIN_EXTERNAL_IDS`.
+- **Accounts** are created on the first call (sign-up stays open). Every account is a student. Admins are the External ID object IDs in `ADMIN_EXTERNAL_IDS`.
+- **Becoming an instructor:** the account applies (`POST me/instructor-application`), and the admin inbox gets an email with a link to the admin screen. When the admin approves, the account becomes an instructor and its instructor key is emailed to the account's own address. The admin never sees the key unless that email fails, in which case the approve response carries it. Emails go through Azure Communication Services, are plain text, and never fail the request that sent them.
 - **Database** sign-in uses the API's managed identity (`id-api-blugreen-mvp-<env>`), which is a PostgreSQL Entra administrator; there is no password. The schema lives in `db/migrations/*.sql` and is applied automatically the first time the API touches the database (set `DB_AUTO_MIGRATE=false` to stop that). `api-deploy` calls `/api/health` after deploying, which applies new migrations straight away.
 
 ### Switching portals
@@ -24,6 +25,7 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | | `GET, PUT me/student-profile` | Handicap, hand, home course, goals |
 | | `POST, DELETE portal/instructor` | Open the instructor portal with the key / go back to student |
 | | `GET instructors?q=`, `GET instructors/{id}` | Find instructors by name or place; profile and lesson catalogue |
+| | `GET, POST, DELETE me/instructor-application` | Apply to be an instructor (`{ message }`), see your latest application, withdraw it |
 | | `GET, PUT, DELETE me/instructor` | Your instructor (one at a time); `PUT { instructorId }` asks to join |
 | | `GET, POST me/lessons`, `GET, PATCH me/lessons/{id}` | Your lessons; request one from your instructor's catalogue; cancel |
 | | `GET, POST me/notes`, `PATCH, DELETE me/notes/{id}` | Your golf notes (yours and your instructor's); `?lessonId=` filters |
@@ -33,7 +35,9 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | | `GET, POST instructor/students/{studentId}/notes` | That student's notes |
 | | `GET, POST instructor/lessons`, `GET, PATCH instructor/lessons/{id}` | Lessons; book one directly; schedule, decline, complete, cancel |
 | Admin | `GET manage/users?q=` | Accounts, roles and key status |
-| | `POST, DELETE manage/users/{id}/instructor-key` | Issue or reset (returns the key once) / revoke |
+| | `GET manage/instructor-applications?status=` | Applications; `pending` by default, or `approved`, `rejected`, `withdrawn`, `all` |
+| | `POST manage/instructor-applications/{id}/approve`, `…/reject` | Approve (emails the key) or decline (`{ note }`, emailed to the applicant) |
+| | `POST, DELETE manage/users/{id}/instructor-key` | Issue or reset (emails the key; returned only if that fails) / revoke |
 | | `POST manage/users/{id}/instructor-key/unlock` | Clear a lockout |
 | | `POST manage/seed` | Dev only: load sample data; `{ "reset": true }` reloads it |
 
@@ -58,6 +62,9 @@ Two instructors (Alex Rivera, Morgan Lee), four students, lesson catalogues, les
 | `AUTH_AUDIENCE` | The API app registration's client ID; comma-separate to accept more (`authAudience`) |
 | `AUTH_REQUIRED_SCOPE` | `access_as_user` (`authRequiredScope`) |
 | `ADMIN_EXTERNAL_IDS` | Your own `oid` in the External ID tenant (`adminExternalIds`) |
+| `ADMIN_NOTIFY_EMAIL` | Inbox for instructor applications (`adminNotifyEmail`). Empty sends to the admin accounts' own emails |
+| `APP_BASE_URL` | The Static Web App's address, for links in emails (set by `infra/main.bicep`) |
+| `ACS_CONNECTION_STRING`, `ACS_EMAIL_SENDER` | Communication Services email (`infra/main.bicep`; the connection string is a Key Vault reference). Unset means emails are only logged |
 | `SEED_EMAIL_TEMPLATE` | Optional (`seedEmailTemplate`) |
 | `DATABASE_URL` | Local only: a password connection string instead of Entra sign-in |
 | `AUTH_DEV_BYPASS` | Local only (`BLUGREEN_ENV=local`): trust `X-Dev-User: <id>\|<email>\|<name>` instead of a token |
