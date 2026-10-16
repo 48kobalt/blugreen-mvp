@@ -21,14 +21,17 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | Who | Route | What |
 | --- | --- | --- |
 | Anyone | `GET health` | Database check (and migrations) |
-| Signed in | `GET, PATCH me` | The account, its roles and key status; set display name |
-| | `GET, PUT me/student-profile` | Handicap, hand, home course, goals |
+| Signed in | `GET, PATCH me` | The account, its roles and key status; set display name, birthday (18+), phone |
+| | `GET, PUT me/student-profile` | Handicap, hand, home course, goals, bio |
 | | `POST, DELETE portal/instructor` | Open the instructor portal with the key / go back to student |
 | | `GET instructors?q=`, `GET instructors/{id}` | Find instructors by name or place; profile and lesson catalogue |
 | | `GET, POST, DELETE me/instructor-application` | Apply to be an instructor (`{ message }`), see your latest application, withdraw it |
 | | `GET, PUT, DELETE me/instructor` | Your instructor (one at a time); `PUT { instructorId }` asks to join |
 | | `GET, POST me/lessons`, `GET, PATCH me/lessons/{id}` | Your lessons; request one from your instructor's catalogue; cancel |
 | | `GET, POST me/notes`, `PATCH, DELETE me/notes/{id}` | Your golf notes (yours and your instructor's); `?lessonId=` filters |
+| | `GET me/contacts` | Who you can message: your instructor, your students, Site Admin |
+| | `GET me/conversations` | Your conversations, latest message and unread count |
+| | `GET, POST me/messages`, `POST me/messages/read` | `?with=<user id>` or `site-admin`; send `{ to, body }`; mark `{ with }` read |
 | Instructor (key) | `GET, PUT instructor/profile` | Bio, location, specialties, certifications |
 | | `GET, POST instructor/lesson-types`, `PATCH, DELETE …/{id}` | Lesson catalogue (`DELETE` retires a lesson type) |
 | | `GET instructor/students`, `GET, PATCH, DELETE instructor/students/{studentId}` | Students and requests; `PATCH { "status": "active" }` accepts |
@@ -39,6 +42,8 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | | `POST manage/instructor-applications/{id}/approve`, `…/reject` | Approve (emails the key) or decline (`{ note }`, emailed to the applicant) |
 | | `POST, DELETE manage/users/{id}/instructor-key` | Issue or reset (emails the key; returned only if that fails) / revoke |
 | | `POST manage/users/{id}/instructor-key/unlock` | Clear a lockout |
+| | `GET manage/conversations`, `GET manage/messages?with=`, `POST manage/messages/read` | The Site Admin inbox |
+| | `POST manage/messages` | `{ to: [ids], body }`: send as **Site Admin** (recipients never see which admin) |
 | | `POST manage/seed` | Dev only: load sample data; `{ "reset": true }` reloads it |
 
 Admin routes are under `manage/` because Azure Functions reserves routes that start with `admin`. Errors are `{ "error": { "code", "message", "details" } }`.
@@ -47,10 +52,13 @@ Golf notes hold the transcript text (`source: "speech"` or `"typed"`) and, optio
 
 ## Dev sample data
 
-Two instructors (Alex Rivera, Morgan Lee), four students, lesson catalogues, lessons and notes. Every sample account is flagged `is_seed`; a reset deletes those accounts and everything attached to them and leaves real accounts alone. Loading twice adds nothing.
+The plan is in the project's `mvp/dev-sample-data.md`. Instructor Michael Kathie with a four-lesson catalogue; his students Sarah Farrad and Jon Augusta; past, cancelled, requested and upcoming lessons; golf notes; and messages, including Site Admin welcomes. Profiles include birthday, phone (555-555-01xx) and bio.
 
-- In Dev, as an admin: `POST /api/manage/seed` (or `{ "reset": true }`). The response lists the sample accounts and the two instructors' keys.
-- To sign in as a sample person, create a test login in the Dev External ID tenant with that person's sample email. On its first sign-in it takes over the sample account. Sample emails come from `SEED_EMAIL_TEMPLATE` (`{name}` is `alex`, `morgan`, `jamie`, `taylor`, `casey`, `riley`); the default is `{name}@seed.blugreengolf.com`, so to receive the sign-up code use an address you own, for example `you+{name}@gmail.com`.
+- **Super user:** the first `ADMIN_EXTERNAL_IDS` account (Ken). The seed makes it an admin and an instructor (with its own one-lesson catalogue and, the first time, a new instructor key), and Michael's student with a lesson, a note and an upcoming lesson. It is a real account: a reset removes only the sample rows attached to it. Without `ADMIN_EXTERNAL_IDS` the rest still loads.
+- **Messages:** students and their instructor message each other. Admins send as Site Admin from `manage/messages`; replies go to the shared Site Admin inbox, never to an admin's personal conversations.
+- Every sample account is flagged `users.is_seed`, and sample rows on real accounts have their own `is_seed`; a reset deletes exactly those and leaves everything created after deployment alone. Loading twice adds nothing.
+- In Dev, as an admin: `POST /api/manage/seed` (or `{ "reset": true }`). The response lists the sample accounts and the instructor keys it issued.
+- To sign in as a sample person, create a test login in the Dev External ID tenant with that person's sample email (the project's `mvp/external-id-dev-test-users.sh` does Michael, Sarah and Jon). On its first sign-in it takes over the sample account. Sample emails come from `SEED_EMAIL_TEMPLATE` (`{name}` is `michael`, `sarah`, `jon`); Dev uses `kobalt84+{name}@outlook.com`.
 - Seeding is refused unless `BLUGREEN_ENV` is `dev` or `local`.
 
 ## Settings

@@ -22,12 +22,14 @@ param adminPrincipalName = ''
 // mvp/external-id-dev.md). authAudience is the blugreen-api-dev client ID.
 param authAuthority = 'https://blugreeniddev.ciamlogin.com/6987621f-7bc0-415f-a599-4eaf93fd92d0'
 param authAudience = '4fb641db-3a2b-4e93-a0ae-8d9bf9d34170'
-// Your own app account's object ID (oid) in that tenant: sign up in the app once, then copy it
-// from the tenant's Users list. Until it is set, nobody is an app admin.
+// Your own app account's object ID (oid) in that tenant, printed by the project's
+// mvp/external-id-dev-test-users.sh. Until it is set, nobody is an app admin.
 param adminExternalIds = ''
-// Where instructor applications are announced. Empty sends them to the admin account's own
-// email, so one admin account at ken@blugreengolf.com covers both.
-param adminNotifyEmail = ''
+// Where instructor applications are announced (Ken's choice, 2026-10-16).
+param adminNotifyEmail = 'kobalt84@outlook.com'
+// Dev sample people sign in as kobalt84+michael@, +sarah@ and +jon@outlook.com, so every
+// sample account's email reaches the same inbox.
+param seedEmailTemplate = 'kobalt84+{name}@outlook.com'
 
 param staticWebAppSku = 'Standard'
 param functionAlwaysReady = []
