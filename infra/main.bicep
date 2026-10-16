@@ -49,6 +49,28 @@ param adminPrincipalName string = ''
 param adminPrincipalType string = 'User'
 
 // ---------------------------------------------------------------------------------------
+// Sign-in (Microsoft Entra External ID tenant for students and instructors)
+// ---------------------------------------------------------------------------------------
+
+@description('External ID authority the API trusts, https://<subdomain>.ciamlogin.com/<tenant id>. Empty until the tenant exists; the API then answers 503 to signed-in calls.')
+param authAuthority string = ''
+
+@description('Accepted access token audiences, comma-separated: the API app registration\'s client ID.')
+param authAudience string = ''
+
+@description('Delegated scope every access token must carry.')
+param authRequiredScope string = 'access_as_user'
+
+@description('External ID object IDs (oid) that are always app admins, comma-separated.')
+param adminExternalIds string = ''
+
+@description('Inbox that is emailed when someone applies to be an instructor, comma-separated. Empty sends to every app admin account\'s email.')
+param adminNotifyEmail string = ''
+
+@description('Dev sample-data emails, with {name} replaced by the sample person, so test logins can take over sample accounts. Empty uses the API default.')
+param seedEmailTemplate string = ''
+
+// ---------------------------------------------------------------------------------------
 // SKUs and sizes
 // ---------------------------------------------------------------------------------------
 
@@ -385,6 +407,13 @@ module functionApp 'modules/function-app.bicep' = {
       AzureSignalRConnectionString__clientId: apiIdentity.outputs.clientId
       ACS_CONNECTION_STRING: '@Microsoft.KeyVault(SecretUri=${communication.outputs.connectionStringSecretUri})'
       ACS_EMAIL_SENDER: communication.outputs.senderAddress
+      AUTH_AUTHORITY: authAuthority
+      AUTH_AUDIENCE: authAudience
+      AUTH_REQUIRED_SCOPE: authRequiredScope
+      ADMIN_EXTERNAL_IDS: adminExternalIds
+      SEED_EMAIL_TEMPLATE: seedEmailTemplate
+      ADMIN_NOTIFY_EMAIL: adminNotifyEmail
+      APP_BASE_URL: 'https://${staticWebApp.outputs.defaultHostName}'
     }
   }
 }

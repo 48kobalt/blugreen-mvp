@@ -1,0 +1,14 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "BLUGREEN_ENV": "local",
+    "DATABASE_URL": "postgres://dev:dev@localhost:5432/blugreen",
+    "DB_AUTO_MIGRATE": "true",
+    "AUTH_AUTHORITY": "",
+    "AUTH_AUDIENCE": "",
+    "AUTH_DEV_BYPASS": "true",
+    "ADMIN_EXTERNAL_IDS": "local-admin"
+  }
+}

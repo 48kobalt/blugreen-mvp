@@ -53,6 +53,16 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
+      # Dev's PostgreSQL is stopped every night, and what-if fails on a stopped server.
+      # The next nightly run stops it again.
+      - name: Start PostgreSQL if stopped
+        run: |
+          state=$(az postgres flexible-server show -g rg-blugreen-mvp-dev-centralus -n psql-blugreen-mvp-dev --query state -o tsv 2>/dev/null || true)
+          echo "PostgreSQL state: ${state:-not created yet}"
+          if [ "$state" = "Stopped" ]; then
+            az postgres flexible-server start -g rg-blugreen-mvp-dev-centralus -n psql-blugreen-mvp-dev
+          fi
+
       - name: What-if
         run: |
           az deployment sub what-if \

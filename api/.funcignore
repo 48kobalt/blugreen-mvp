@@ -1,0 +1,10 @@
+*.js.map
+*.ts
+!*.d.ts
+.git*
+.vscode
+local.settings.json
+test
+tsconfig.json
+vitest.config.ts
+vitest.config.ts
