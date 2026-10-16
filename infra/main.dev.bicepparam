@@ -22,9 +22,9 @@ param adminPrincipalName = ''
 // mvp/external-id-dev.md). authAudience is the blugreen-api-dev client ID.
 param authAuthority = 'https://blugreeniddev.ciamlogin.com/6987621f-7bc0-415f-a599-4eaf93fd92d0'
 param authAudience = '4fb641db-3a2b-4e93-a0ae-8d9bf9d34170'
-// Your own app account's object ID (oid) in that tenant, printed by the project's
-// mvp/external-id-dev-test-users.sh. Until it is set, nobody is an app admin.
-param adminExternalIds = ''
+// Ken's app account (kobalt84@outlook.com) in that tenant: the Dev admin and the seed's
+// super user.
+param adminExternalIds = '80e06965-660b-4aeb-865c-782ed39bc81e'
 // Where instructor applications are announced (Ken's choice, 2026-10-16).
 param adminNotifyEmail = 'kobalt84@outlook.com'
 // Dev sample people sign in as kobalt84+michael@, +sarah@ and +jon@outlook.com, so every
