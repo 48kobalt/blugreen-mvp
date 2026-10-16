@@ -5,9 +5,34 @@ import { closeInstructorPortal, keyStatus, openInstructorPortal, portalSessionVa
 import { created, PORTAL_HEADER, route } from '../lib/http.js';
 
 const STUDENT_PROFILE = `
-  select handicap::float as handicap, dominant_hand as "dominantHand", home_course as "homeCourse", goals,
+  select handicap::float as handicap, dominant_hand as "dominantHand", home_course as "homeCourse", goals, bio,
          updated_at as "updatedAt"
     from student_profiles where user_id = $1`;
+
+// BluGreen is for adults: a birthday, when given, must be at least 18 years ago.
+function isAdult(day: string): boolean {
+  const d = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) return false;
+  const limit = new Date();
+  limit.setUTCFullYear(limit.getUTCFullYear() - 18);
+  return d <= limit && d.getUTCFullYear() >= 1900;
+}
+
+const accountDetails = z.object({
+  displayName: z.string().trim().min(1).max(100).optional(),
+  birthday: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine(isAdult, 'Must be a real date at least 18 years ago')
+    .nullable()
+    .optional(),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+()\-. ]{7,30}$/, 'Digits, spaces and + ( ) - . only')
+    .nullable()
+    .optional(),
+});
 
 route('me', 'me', {
   // The signed-in account. The first call creates it.
@@ -15,10 +40,17 @@ route('me', 'me', {
     access: 'user',
     handler: async ({ user, req }) => {
       const isInstructor = user.roles.has('instructor');
+      const details = (await (await db()).query<{ birthday: string | null; phone: string | null }>(
+        `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone from users where id = $1`,
+        [user.id],
+      )).rows[0];
       return {
         id: user.id,
+        // The sign-in name. The password lives in the sign-in tenant ("Forgot password?" there).
         email: user.email,
         displayName: user.displayName,
+        birthday: details?.birthday ?? null,
+        phone: details?.phone ?? null,
         roles: [...user.roles].sort(),
         instructorKey: isInstructor ? await keyStatus(user.id) : { issued: false, lockedUntil: null },
         instructorPortalOpen: isInstructor && (await portalSessionValid(user.id, req.headers.get(PORTAL_HEADER) ?? undefined)),
@@ -28,9 +60,18 @@ route('me', 'me', {
   PATCH: {
     access: 'user',
     handler: async (ctx) => {
-      const body = await ctx.body(z.object({ displayName: z.string().trim().min(1).max(100) }));
-      await (await db()).query('update users set display_name = $2 where id = $1', [ctx.user.id, body.displayName]);
-      return { displayName: body.displayName };
+      const b = await ctx.body(accountDetails);
+      const r = await (await db()).query(
+        `update users
+            set display_name = coalesce($2, display_name),
+                birthday = case when $5 then $3::date else birthday end,
+                phone = case when $6 then $4 else phone end
+          where id = $1
+          returning display_name as "displayName", to_char(birthday, 'YYYY-MM-DD') as birthday, phone`,
+        [ctx.user.id, b.displayName ?? null, b.birthday ?? null, b.phone ?? null, b.birthday !== undefined,
+         b.phone !== undefined],
+      );
+      return r.rows[0];
     },
   },
 });
@@ -40,6 +81,7 @@ const studentProfile = z.object({
   dominantHand: z.enum(['right', 'left']).nullable().optional(),
   homeCourse: z.string().trim().max(200).nullable().optional(),
   goals: z.string().trim().max(2000).nullable().optional(),
+  bio: z.string().trim().max(4000).nullable().optional(),
 });
 
 route('me-student-profile', 'me/student-profile', {
@@ -53,12 +95,12 @@ route('me-student-profile', 'me/student-profile', {
       const p = await ctx.body(studentProfile);
       const pool = await db();
       await pool.query(
-        `insert into student_profiles (user_id, handicap, dominant_hand, home_course, goals, updated_at)
-         values ($1, $2, $3, $4, $5, now())
+        `insert into student_profiles (user_id, handicap, dominant_hand, home_course, goals, bio, updated_at)
+         values ($1, $2, $3, $4, $5, $6, now())
          on conflict (user_id) do update
            set handicap = excluded.handicap, dominant_hand = excluded.dominant_hand,
-               home_course = excluded.home_course, goals = excluded.goals, updated_at = now()`,
-        [ctx.user.id, p.handicap ?? null, p.dominantHand ?? null, p.homeCourse ?? null, p.goals ?? null],
+               home_course = excluded.home_course, goals = excluded.goals, bio = excluded.bio, updated_at = now()`,
+        [ctx.user.id, p.handicap ?? null, p.dominantHand ?? null, p.homeCourse ?? null, p.goals ?? null, p.bio ?? null],
       );
       return (await pool.query(STUDENT_PROFILE, [ctx.user.id])).rows[0];
     },
