@@ -1,0 +1,57 @@
+name: web-deploy
+
+# Manual: uploads web/ to the environment's Static Web App. Until the real web app exists,
+# web/ is a placeholder page; the site needs a deployment before /api/* reaches the API.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy
+        type: choice
+        options:
+          - dev
+        default: dev
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: inputs.environment == 'dev' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      SWA: swa-blugreen-mvp-${{ inputs.environment }}
+      RG: rg-blugreen-mvp-${{ inputs.environment }}-centralus
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # The deployment token is read at run time, so no secret is stored in the repo.
+      - name: Get deployment token
+        run: |
+          token=$(az staticwebapp secrets list -g "$RG" -n "$SWA" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "SWA_TOKEN=$token" >> "$GITHUB_ENV"
+
+      - name: Deploy
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
+          action: upload
+          app_location: web
+          api_location: ''
+          skip_app_build: true
+          skip_api_build: true
