@@ -77,7 +77,7 @@ Then set `assignRoles = true` and run the deploy again.
 - **AI Search Free** allows one Free service per subscription, 50 MB of storage and three indexes.
 - **Flex Consumption as a linked Static Web Apps API** works for `/api/*` routes, but Microsoft does not list Flex Consumption among supported plans, and `rolesSource` calls are reported not to forward. The MVP keeps roles in PostgreSQL, so it does not use `rolesSource`. If linking fails, set `linkApiToStaticWebApp = false` and call the Function App directly.
 - **Model and region:** if `gpt-4.1-mini`, the embedding model or Speech fast transcription is not offered in Central US, set `aiServicesLocation = 'eastus2'` (already allowed by policy).
-- **Not done by this template:** deploying the web app and API code (the API deploys with `api-deploy`; see [`api/README.md`](api/README.md)), and the External ID tenant and its app registrations. The API creates its own PostgreSQL tables.
+- **Not done by this template:** deploying the web app and API code (the API deploys with `api-deploy`, see [`api/README.md`](api/README.md); the website deploys with `web-deploy`, see [`web/README.md`](web/README.md)), and the External ID tenant and its app registrations. The API creates its own PostgreSQL tables.
 
 ## Local checks
 

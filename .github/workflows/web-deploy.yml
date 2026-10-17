@@ -1,7 +1,7 @@
 name: web-deploy
 
-# Manual: uploads web/ to the environment's Static Web App. Until the real web app exists,
-# web/ is a placeholder page; the site needs a deployment before /api/* reaches the API.
+# Manual: builds the web app (web/) for the environment and uploads it to its Static Web App.
+# The sign-in settings come from web/.env.<environment>; none of them are secret.
 on:
   workflow_dispatch:
     inputs:
@@ -33,6 +33,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build
+        working-directory: web
+        run: |
+          npm ci
+          npm run typecheck
+          npm test
+          npx vite build --mode "${{ inputs.environment }}"
+
       - uses: azure/login@v2
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -51,7 +65,7 @@ jobs:
         with:
           azure_static_web_apps_api_token: ${{ env.SWA_TOKEN }}
           action: upload
-          app_location: web
+          app_location: web/dist
           api_location: ''
           skip_app_build: true
           skip_api_build: true
