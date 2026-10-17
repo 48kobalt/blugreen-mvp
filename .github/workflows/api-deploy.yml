@@ -72,13 +72,24 @@ jobs:
             az postgres flexible-server start -g "$RG" -n "$SERVER"
           fi
 
+      # Tries the Function App directly, then through the Static Web App (the linked backend
+      # may only accept calls that come through the site). Prints the URL and curl's own error,
+      # so a failure says why.
       - name: Health check (applies migrations)
+        env:
+          SWA: swa-blugreen-mvp-${{ inputs.environment }}
         run: |
-          host=$(az functionapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv)
-          for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o body.json -w '%{http_code}' "https://$host/api/health" || true)
-            echo "Attempt $i: HTTP $code $(cat body.json 2>/dev/null)"
-            [ "$code" = "200" ] && exit 0
+          func_host=$(az functionapp show -g "$RG" -n "$APP" --query defaultHostName -o tsv 2>/dev/null || true)
+          swa_host=$(az staticwebapp show -g "$RG" -n "$SWA" --query defaultHostname -o tsv 2>/dev/null || true)
+          hosts="${func_host:-$APP.azurewebsites.net} $swa_host"
+          for i in 1 2 3 4 5 6 7 8 9; do
+            for host in $hosts; do
+              url="https://$host/api/health"
+              code=$(curl -sS --max-time 60 -o body.json -w '%{http_code}' "$url" 2>curl.err || true)
+              echo "Attempt $i: $url -> HTTP $code $(cat body.json 2>/dev/null) $(cat curl.err 2>/dev/null)"
+              [ "$code" = "200" ] && exit 0
+              rm -f body.json curl.err
+            done
             sleep 20
           done
           exit 1
