@@ -10,18 +10,20 @@ import { currentAccount, signOut } from './lib/auth';
 import { authConfigured, config } from './lib/config';
 import { lastPortal } from './lib/last-portal';
 import { SessionProvider, useSession } from './lib/session';
-import type { Me } from './lib/types';
+import type { Me, Settings } from './lib/types';
 import AdminPage from './pages/admin/AdminPage';
-import InstructorHome from './pages/instructor/InstructorHome';
+import CoachHome from './pages/coach/CoachHome';
+import RecentResponses from './pages/coach/RecentResponses';
+import HelpPage from './pages/HelpPage';
+import Catalogue from './pages/instructor/Catalogue';
 import InstructorLessons from './pages/instructor/InstructorLessons';
 import InstructorProfilePage from './pages/instructor/InstructorProfilePage';
-import Catalogue from './pages/instructor/Catalogue';
 import KeyGate from './pages/instructor/KeyGate';
 import StudentDetail from './pages/instructor/StudentDetail';
 import Students from './pages/instructor/Students';
 import Landing from './pages/Landing';
+import SettingsPage from './pages/SettingsPage';
 import MessagesPage from './pages/shared/MessagesPage';
-import StudentHome from './pages/student/StudentHome';
 import StudentInstructor from './pages/student/StudentInstructor';
 import StudentLessons from './pages/student/StudentLessons';
 import StudentNotes from './pages/student/StudentNotes';
@@ -35,19 +37,23 @@ export default function App() {
   return <Boot />;
 }
 
-/** Loads the signed-in account (creating it on the first visit), then the app. */
+/** Loads the signed-in account (creating it on the first visit) and its settings, then the app. */
 function Boot() {
-  const [me, setMe] = useState<Me>();
+  const [loaded, setLoaded] = useState<{ me: Me; settings: Settings }>();
   const [error, setError] = useState<unknown>();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     setError(undefined);
-    api.get<Me>('me').then((m) => {
-      // The account exists now; the invite code has done its job.
-      saveAccessCode(null);
-      setMe(m);
-    }, setError);
+    // "me" first: the first call creates the account (and uses the invite code).
+    api
+      .get<Me>('me')
+      .then(async (me) => {
+        // The account exists now; the invite code has done its job.
+        saveAccessCode(null);
+        setLoaded({ me, settings: await api.get<Settings>('me/settings') });
+      })
+      .catch(setError);
   }, [attempt]);
 
   if (error instanceof ApiError && ACCESS_CODE_ERRORS.includes(error.code)) {
@@ -92,7 +98,7 @@ function Boot() {
       </div>
     );
   }
-  if (!me) {
+  if (!loaded) {
     return (
       <div className="center-screen">
         <Loading label="Signing you in" />
@@ -100,7 +106,7 @@ function Boot() {
     );
   }
   return (
-    <SessionProvider me={me}>
+    <SessionProvider me={loaded.me} settings={loaded.settings}>
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
@@ -114,7 +120,9 @@ function AppRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Home />} />
         <Route path="student">
-          <Route index element={<StudentHome />} />
+          {/* Home is the coach: real-time advice from your own lessons. */}
+          <Route index element={<CoachHome portal="student" />} />
+          <Route path="history" element={<RecentResponses portal="student" />} />
           <Route path="lessons" element={<StudentLessons />} />
           <Route path="notes" element={<StudentNotes />} />
           <Route path="instructor" element={<StudentInstructor />} />
@@ -122,7 +130,8 @@ function AppRoutes() {
           <Route path="profile" element={<StudentProfilePage />} />
         </Route>
         <Route path="instructor" element={<InstructorGate />}>
-          <Route index element={<InstructorHome />} />
+          <Route index element={<CoachHome portal="instructor" />} />
+          <Route path="history" element={<RecentResponses portal="instructor" />} />
           <Route path="students" element={<Students />} />
           <Route path="students/:studentId" element={<StudentDetail />} />
           <Route path="lessons" element={<InstructorLessons />} />
@@ -130,6 +139,8 @@ function AppRoutes() {
           <Route path="messages" element={<MessagesPage mode="personal" />} />
           <Route path="profile" element={<InstructorProfilePage />} />
         </Route>
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="help" element={<HelpPage />} />
         <Route path="admin" element={<AdminGate />}>
           <Route index element={<AdminPage />} />
           <Route path=":tab" element={<AdminPage />} />
@@ -145,7 +156,7 @@ function Home() {
   return <Navigate to={lastPortal() === 'instructor' && portalOpen ? '/instructor' : '/student'} replace />;
 }
 
-/** The instructor portal needs the instructor role and the key, once per browser session. */
+/** The instructor portal needs the instructor role and the key, once per browser session (not for admins). */
 function InstructorGate() {
   const { portalOpen } = useSession();
   return portalOpen ? <Outlet /> : <KeyGate />;

@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from './api';
+import { setDisplayTimeZone } from './format';
 import { PORTAL_CHANGED, portalSession, setPortalSession } from './portal';
-import type { Me, Role } from './types';
+import { applyTheme } from './theme';
+import type { Me, Role, Settings } from './types';
 
 interface Session {
   me: Me;
@@ -15,12 +17,16 @@ interface Session {
   unlockInstructor: (key: string) => Promise<void>;
   /** Ends the instructor portal session everywhere; the key is needed again. */
   lockInstructor: () => Promise<void>;
+  /** Site settings, the same on every device (S1). */
+  settings: Settings;
+  saveSettings: (patch: Partial<Settings>) => Promise<void>;
 }
 
 const SessionContext = createContext<Session | null>(null);
 
-export function SessionProvider({ me: initial, children }: { me: Me; children: ReactNode }) {
+export function SessionProvider({ me: initial, settings: initialSettings, children }: { me: Me; settings: Settings; children: ReactNode }) {
   const [me, setMe] = useState(initial);
+  const [settings, setSettings] = useState(initialSettings);
   const [portalOpen, setPortalOpen] = useState(() => !!portalSession());
 
   useEffect(() => {
@@ -28,6 +34,11 @@ export function SessionProvider({ me: initial, children }: { me: Me; children: R
     window.addEventListener(PORTAL_CHANGED, sync);
     return () => window.removeEventListener(PORTAL_CHANGED, sync);
   }, []);
+
+  // Theme and time zone apply everywhere as soon as they change.
+  useEffect(() => applyTheme(settings.theme), [settings.theme]);
+  // Set during render, so the first paint already uses the chosen zone.
+  setDisplayTimeZone(settings.timeZone);
 
   const reloadMe = useCallback(async () => setMe(await api.get<Me>('me')), []);
 
@@ -44,6 +55,10 @@ export function SessionProvider({ me: initial, children }: { me: Me; children: R
     }
   }, []);
 
+  const saveSettings = useCallback(async (patch: Partial<Settings>) => {
+    setSettings(await api.patch<Settings>('me/settings', patch));
+  }, []);
+
   const value = useMemo<Session>(
     () => ({
       me,
@@ -53,8 +68,10 @@ export function SessionProvider({ me: initial, children }: { me: Me; children: R
       keyRequired: !me.roles.includes('admin'),
       unlockInstructor,
       lockInstructor,
+      settings,
+      saveSettings,
     }),
-    [me, reloadMe, portalOpen, unlockInstructor, lockInstructor],
+    [me, reloadMe, portalOpen, unlockInstructor, lockInstructor, settings, saveSettings],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fmtDateTime, fmtDuration, statusLabel } from '../lib/format';
+import { fmtDateTime, fmtDuration, monthDay, statusLabel } from '../lib/format';
 import type { Lesson } from '../lib/types';
 import { Badge } from './ui';
 
@@ -13,8 +13,8 @@ export function LessonItem({ lesson, who, actions }: { lesson: Lesson; who: stri
       <div className="lesson-date" aria-hidden>
         {when ? (
           <>
-            <span className="m">{when.toLocaleString(undefined, { month: 'short' })}</span>
-            <span className="d">{when.getDate()}</span>
+            <span className="m">{monthDay(when.toISOString()).month}</span>
+            <span className="d">{monthDay(when.toISOString()).day}</span>
           </>
         ) : (
           <span className="m">TBD</span>

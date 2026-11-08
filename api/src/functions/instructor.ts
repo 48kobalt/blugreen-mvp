@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { db } from '../lib/db.js';
-import { conflict, HttpError, notFound } from '../lib/errors.js';
+import { conflict, notFound } from '../lib/errors.js';
 import { created, id, route, type Ctx } from '../lib/http.js';
+import { changeLessonAsInstructor } from '../lib/lessons.js';
 import { insertNote, noteInput } from '../lib/notes.js';
 import { LESSON, LESSON_TYPE, NOTE } from '../lib/shapes.js';
 
@@ -263,15 +264,6 @@ route('instructor-lessons', 'instructor/lessons', {
   },
 });
 
-// Which status an instructor may move a lesson to from each status.
-const NEXT: Record<string, string[]> = {
-  requested: ['scheduled', 'declined'],
-  scheduled: ['scheduled', 'completed', 'cancelled'],
-  completed: [],
-  cancelled: [],
-  declined: [],
-};
-
 route('instructor-lesson', 'instructor/lessons/{id}', {
   GET: {
     access: 'instructor',
@@ -292,26 +284,7 @@ route('instructor-lesson', 'instructor/lessons/{id}', {
           location: z.string().trim().max(200).nullable().optional(),
         }),
       );
-      const lessonId = id(ctx);
-      const pool = await db();
-      const cur = await pool.query<{ status: string; scheduled_start: Date | null }>(
-        'select status, scheduled_start from lessons where id = $1 and instructor_id = $2',
-        [lessonId, ctx.user.id],
-      );
-      if (!cur.rowCount) throw notFound();
-      const from = cur.rows[0].status;
-      if (!NEXT[from].includes(b.status)) throw conflict(`A ${from} lesson cannot become ${b.status}`);
-      if (b.status === 'scheduled' && !b.scheduledStart && !cur.rows[0].scheduled_start) {
-        throw new HttpError(400, 'invalid_request', 'scheduledStart is required to schedule a lesson');
-      }
-      await pool.query(
-        `update lessons
-            set status = $3, scheduled_start = coalesce($4, scheduled_start),
-                location = case when $5::boolean then $6 else location end, updated_at = now()
-          where id = $1 and instructor_id = $2 and status = $7`,
-        [lessonId, ctx.user.id, b.status, b.scheduledStart ?? null, b.location !== undefined, b.location ?? null, from],
-      );
-      return (await pool.query(`${LESSON} where l.id = $1`, [lessonId])).rows[0];
+      return changeLessonAsInstructor(ctx.user.id, id(ctx), b);
     },
   },
 });
