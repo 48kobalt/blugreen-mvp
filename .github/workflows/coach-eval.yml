@@ -1,0 +1,91 @@
+name: coach-eval
+
+# The AI coach's fixed test sets (success criteria AI1, AI2, AI3, AI7) against the environment's
+# real model, on a throwaway database with the sample data. Runs on every push to main that
+# touches the API, and before every API deploy, which it blocks when a set misses its bar (X3).
+# Costs a few cents of model tokens per run.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'api/**'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Whose model to test against
+        type: choice
+        options:
+          - dev
+        default: dev
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    # The dev deployer's OIDC trust is on the dev environment, which holds its AZURE_* variables.
+    environment: ${{ inputs.environment || 'dev' }}
+    permissions:
+      contents: read
+      id-token: write
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dev
+          POSTGRES_PASSWORD: dev
+          POSTGRES_DB: blugreen_eval
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dev"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+
+      - run: npm ci
+      - run: npm run build
+
+      # Needs Cognitive Services OpenAI User for this identity on the environment's Foundry account.
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Run the coach test sets
+        env:
+          BLUGREEN_ENV: local
+          DATABASE_URL: postgres://dev:dev@localhost:5432/blugreen_eval
+          ADMIN_EXTERNAL_IDS: oid-admin
+          SEED_EMAIL_TEMPLATE: 'eval+{name}@example.com'
+          AZURE_OPENAI_ENDPOINT: https://aif-blugreen-mvp-${{ inputs.environment || 'dev' }}.openai.azure.com/
+          CHAT_DEPLOYMENT: gpt-4.1-mini
+        run: node dist/scripts/eval-coach.js | tee eval.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### Coach test sets'
+            echo '```'
+            grep -E '^(PASS|FAIL)  AI[0-9]+:' eval.txt || echo 'No results'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

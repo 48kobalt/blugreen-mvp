@@ -13,6 +13,7 @@ import '../src/functions/instructor.js';
 import '../src/functions/manage.js';
 import '../src/functions/messages.js';
 import '../src/functions/access.js';
+import '../src/functions/coach.js';
 
 export const ISSUER = 'https://test-tenant.ciamlogin.com/test-tenant/v2.0';
 const keys = await generateKeyPair('RS256');

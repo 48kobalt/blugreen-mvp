@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { db } from '../lib/db.js';
-import { conflict, HttpError, notFound } from '../lib/errors.js';
+import { HttpError, notFound } from '../lib/errors.js';
 import { created, id, route } from '../lib/http.js';
+import { cancelLessonAsStudent, requestLesson } from '../lib/lessons.js';
 import { deleteOwnNote, insertNote, noteInput, updateOwnNote } from '../lib/notes.js';
 import { LESSON, NOTE } from '../lib/shapes.js';
 
@@ -67,20 +68,7 @@ route('me-lessons', 'me/lessons', {
           note: z.string().trim().max(2000).optional(),
         }),
       );
-      const pool = await db();
-      const t = await pool.query<{ instructor_id: string }>(
-        `select t.instructor_id from lesson_types t
-           join instructor_students l on l.instructor_id = t.instructor_id and l.student_id = $2 and l.status = 'active'
-          where t.id = $1 and t.active`,
-        [b.lessonTypeId, ctx.user.id],
-      );
-      if (!t.rowCount) throw notFound('That lesson is not offered by your instructor');
-      const r = await pool.query<{ id: string }>(
-        `insert into lessons (student_id, instructor_id, lesson_type_id, status, request_note, preferred_times)
-         values ($1, $2, $3, 'requested', $4, $5) returning id`,
-        [ctx.user.id, t.rows[0].instructor_id, b.lessonTypeId, b.note ?? null, b.preferredTimes ?? null],
-      );
-      return created((await pool.query(`${LESSON} where l.id = $1`, [r.rows[0].id])).rows[0]);
+      return created(await requestLesson(ctx.user.id, b));
     },
   },
 });
@@ -99,19 +87,7 @@ route('me-lesson', 'me/lessons/{id}', {
     access: 'user',
     handler: async (ctx) => {
       await ctx.body(z.object({ status: z.literal('cancelled') }));
-      const lessonId = id(ctx);
-      const pool = await db();
-      const r = await pool.query(
-        `update lessons set status = 'cancelled', updated_at = now()
-          where id = $1 and student_id = $2 and status in ('requested', 'scheduled')`,
-        [lessonId, ctx.user.id],
-      );
-      if (!r.rowCount) {
-        const exists = await pool.query('select 1 from lessons where id = $1 and student_id = $2', [lessonId, ctx.user.id]);
-        if (!exists.rowCount) throw notFound();
-        throw conflict('Only requested or scheduled lessons can be cancelled');
-      }
-      return (await pool.query(`${LESSON} where l.id = $1`, [lessonId])).rows[0];
+      return cancelLessonAsStudent(ctx.user.id, id(ctx));
     },
   },
 });

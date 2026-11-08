@@ -4,6 +4,11 @@ import { msal } from './lib/auth';
 import { authConfigured, config } from './lib/config';
 import App from './App';
 import './styles.css';
+import './round2.css';
+import { applySavedTheme } from './lib/theme';
+
+// Paint in the theme this device used last, before anything renders.
+applySavedTheme();
 
 async function start() {
   if (authConfigured && !config.devUser) {

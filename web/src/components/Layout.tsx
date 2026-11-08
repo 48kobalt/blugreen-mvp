@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { signOut } from '../lib/auth';
@@ -12,19 +12,40 @@ import { Avatar } from './ui';
 
 export const MESSAGES_CHANGED = 'bg:messages-changed';
 
-const NAV: Record<Portal, { to: string; label: string; icon: string; end?: boolean }[]> = {
+type Item = { to: string; label: string; icon: string; end?: boolean };
+
+// The breakout menu (8-31 mockups): everything beyond the coach lives here.
+const MENU: Record<Portal, Item[]> = {
   student: [
-    { to: '/student', label: 'Home', icon: 'home', end: true },
+    { to: '/student', label: 'Coach', icon: 'coach', end: true },
+    { to: '/student/history', label: 'Recent responses', icon: 'history' },
     { to: '/student/lessons', label: 'Lessons', icon: 'calendar' },
-    { to: '/student/notes', label: 'Notes', icon: 'note' },
-    { to: '/student/instructor', label: 'Instructor', icon: 'coach' },
+    { to: '/student/notes', label: 'Golf notes', icon: 'note' },
+    { to: '/student/instructor', label: 'My instructor', icon: 'person' },
+    { to: '/student/messages', label: 'Messages', icon: 'chat' },
+    { to: '/student/profile', label: 'Profile', icon: 'id' },
+  ],
+  instructor: [
+    { to: '/instructor', label: 'Coach', icon: 'coach', end: true },
+    { to: '/instructor/history', label: 'Recent responses', icon: 'history' },
+    { to: '/instructor/students', label: 'Student directory', icon: 'people' },
+    { to: '/instructor/lessons', label: 'Calendar & lessons', icon: 'calendar' },
+    { to: '/instructor/catalogue', label: 'Lesson catalogue', icon: 'list' },
+    { to: '/instructor/messages', label: 'Messages', icon: 'chat' },
+    { to: '/instructor/profile', label: 'Profile', icon: 'id' },
+  ],
+};
+
+// The phone tab bar: the coach first, then the two things people check most, then the menu.
+const TABS: Record<Portal, Item[]> = {
+  student: [
+    { to: '/student', label: 'Coach', icon: 'coach', end: true },
+    { to: '/student/lessons', label: 'Lessons', icon: 'calendar' },
     { to: '/student/messages', label: 'Messages', icon: 'chat' },
   ],
   instructor: [
-    { to: '/instructor', label: 'Home', icon: 'home', end: true },
+    { to: '/instructor', label: 'Coach', icon: 'coach', end: true },
     { to: '/instructor/students', label: 'Students', icon: 'people' },
-    { to: '/instructor/lessons', label: 'Lessons', icon: 'calendar' },
-    { to: '/instructor/catalogue', label: 'Catalogue', icon: 'list' },
     { to: '/instructor/messages', label: 'Messages', icon: 'chat' },
   ],
 };
@@ -34,10 +55,10 @@ export default function Layout() {
   const location = useLocation();
   const navigate = useNavigate();
   const section = location.pathname.split('/')[1];
-  const portal: Portal =
-    section === 'instructor' ? 'instructor' : section === 'student' ? 'student' : lastPortal();
+  const portal: Portal = section === 'instructor' ? 'instructor' : section === 'student' ? 'student' : lastPortal();
   const [unread, setUnread] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
+  const drawer = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (section === 'student' || (section === 'instructor' && portalOpen)) rememberPortal(section);
@@ -60,21 +81,40 @@ export default function Layout() {
     return () => window.removeEventListener(MESSAGES_CHANGED, loadUnread);
   }, [loadUnread]);
 
-  useEffect(() => setMenuOpen(false), [location.pathname]);
+  useEffect(() => setMenuOpen(false), [location.pathname, location.hash]);
+  useEffect(() => {
+    if (!menuOpen) return;
+    drawer.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenuOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menuOpen]);
 
   const signOutAll = async () => {
-    if (portalOpen) await lockInstructor().catch(() => {});
+    if (portalOpen && keyRequired) await lockInstructor().catch(() => {});
     if (config.devUser) window.location.assign('/');
     else await signOut();
   };
 
-  // The instructor menu only once the portal is open; until then the gate page sits under the student menu.
-  const nav = NAV[portal === 'instructor' && portalOpen ? 'instructor' : 'student'];
+  // The instructor menu only once the portal is open; until then the key page sits under the student menu.
+  const which: Portal = portal === 'instructor' && portalOpen ? 'instructor' : 'student';
+  const badge = (icon: string) => (icon === 'chat' && unread ? <span className="count">{unread}</span> : null);
 
   return (
     <div className="app">
       <header className="topbar">
-        <Link to="/" className="topbar-brand" aria-label="BluGreen home">
+        <button
+          type="button"
+          className="menu-btn"
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          aria-controls="breakout-menu"
+          onClick={() => setMenuOpen(true)}
+        >
+          <Icon name="menu" />
+          {unread ? <span className="dot" aria-hidden /> : null}
+        </button>
+        <Link to="/" className="topbar-brand" aria-label="BluGreen AI home">
           <Logo small />
           {config.envLabel ? <span className="env-badge">{config.envLabel}</span> : null}
         </Link>
@@ -98,71 +138,107 @@ export default function Layout() {
         </div>
 
         <nav className="topnav" aria-label="Main">
-          {nav.map((n) => (
+          {TABS[which].map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end}>
               {n.label}
-              {n.icon === 'chat' && unread ? <span className="count">{unread}</span> : null}
+              {badge(n.icon)}
             </NavLink>
           ))}
-          {has('admin') ? <NavLink to="/admin">Admin</NavLink> : null}
         </nav>
-
-        <div className="usermenu">
-          <button
-            type="button"
-            className="usermenu-btn"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => setMenuOpen((o) => !o)}
-          >
-            <Avatar name={me.displayName || me.email || '?'} size={34} />
-          </button>
-          {menuOpen ? (
-            <div className="menu" role="menu">
-              <div className="menu-who">
-                <strong>{me.displayName || 'New golfer'}</strong>
-                <span className="muted">{me.email}</span>
-              </div>
-              <Link role="menuitem" to={portal === 'instructor' && portalOpen ? '/instructor/profile' : '/student/profile'}>
-                Profile
-              </Link>
-              {has('admin') ? (
-                <Link role="menuitem" to="/admin">
-                  Admin
-                </Link>
-              ) : null}
-              {portalOpen && keyRequired ? (
-                <button
-                  role="menuitem"
-                  type="button"
-                  onClick={async () => {
-                    await lockInstructor().catch(() => {});
-                    navigate('/student');
-                  }}
-                >
-                  Lock instructor portal
-                </button>
-              ) : null}
-              <button role="menuitem" type="button" onClick={() => void signOutAll()}>
-                Sign out
-              </button>
-            </div>
-          ) : null}
-        </div>
+        <Link to={which === 'instructor' ? '/instructor/profile' : '/student/profile'} className="topbar-avatar" aria-label="Your profile">
+          <Avatar name={me.displayName || me.email || '?'} size={34} />
+        </Link>
       </header>
+
+      {menuOpen ? <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden /> : null}
+      <nav id="breakout-menu" ref={drawer} className={`drawer${menuOpen ? ' open' : ''}`} aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
+        <div className="drawer-head">
+          <Avatar name={me.displayName || me.email || '?'} size={40} />
+          <div className="drawer-who">
+            <strong>{me.displayName || 'New golfer'}</strong>
+            <span className="muted small">{me.email}</span>
+          </div>
+          <button type="button" className="icon-btn" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+            ×
+          </button>
+        </div>
+        <ul>
+          {MENU[which].map((n) => (
+            <li key={n.to}>
+              <NavLink to={n.to} end={n.end}>
+                <Icon name={n.icon} />
+                <span>{n.label}</span>
+                {badge(n.icon)}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+        <ul className="drawer-more">
+          <li>
+            <NavLink to="/settings">
+              <Icon name="gear" />
+              <span>Settings</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/help">
+              <Icon name="help" />
+              <span>Help</span>
+            </NavLink>
+          </li>
+          {has('admin') ? (
+            <li>
+              <NavLink to="/admin">
+                <Icon name="shield" />
+                <span>Admin</span>
+              </NavLink>
+            </li>
+          ) : null}
+          <li>
+            <button type="button" onClick={() => navigate(which === 'instructor' ? '/student' : '/instructor')}>
+              <Icon name="switch" />
+              <span>{which === 'instructor' ? 'Switch to student' : 'Switch to instructor'}</span>
+            </button>
+          </li>
+          {portalOpen && keyRequired ? (
+            <li>
+              <button
+                type="button"
+                onClick={async () => {
+                  await lockInstructor().catch(() => {});
+                  navigate('/student');
+                }}
+              >
+                <Icon name="lock" />
+                <span>Lock instructor portal</span>
+              </button>
+            </li>
+          ) : null}
+          <li>
+            <button type="button" onClick={() => void signOutAll()}>
+              <Icon name="out" />
+              <span>Sign out</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
 
       <main className="content">
         <Outlet />
       </main>
 
       <nav className="tabbar" aria-label="Main">
-        {nav.map((n) => (
+        {TABS[which].map((n) => (
           <NavLink key={n.to} to={n.to} end={n.end}>
             <Icon name={n.icon} />
             <span>{n.label}</span>
-            {n.icon === 'chat' && unread ? <span className="count">{unread}</span> : null}
+            {badge(n.icon)}
           </NavLink>
         ))}
+        <button type="button" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen} aria-controls="breakout-menu">
+          <Icon name="menu" />
+          <span>Menu</span>
+        </button>
       </nav>
     </div>
   );
@@ -170,13 +246,22 @@ export default function Layout() {
 
 function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
-    home: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    coach: 'M8 21V3M8 4l9 3.5L8 11M4 21h12',
+    history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
     note: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5',
-    coach: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+    person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+    id: 'M4 5h16v14H4zM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 16a3 3 0 0 1 6 0M14 9h4M14 13h4',
     chat: 'M4 5h16v11H9l-5 4z',
     people: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2 20a7 7 0 0 1 14 0M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 6',
     list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01',
+    shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+    switch: 'M7 7h13l-3-3M17 17H4l3 3',
+    lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+    out: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   };
   return (
     <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

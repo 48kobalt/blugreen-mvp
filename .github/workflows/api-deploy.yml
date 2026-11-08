@@ -21,7 +21,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The coach's test sets must pass before the API ships (success criterion X3).
+  coach-eval:
+    if: inputs.environment == 'dev' || github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/coach-eval.yml
+    with:
+      environment: ${{ inputs.environment }}
+    permissions:
+      contents: read
+      id-token: write
+
   deploy:
+    needs: coach-eval
     if: inputs.environment == 'dev' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ${{ inputs.environment }}

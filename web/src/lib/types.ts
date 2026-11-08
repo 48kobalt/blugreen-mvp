@@ -190,3 +190,57 @@ export interface SeedResult {
 }
 
 export const SITE_ADMIN = 'site-admin';
+
+export type Portal = 'student' | 'instructor';
+
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  /** IANA zone; null means the device's own. */
+  timeZone: string | null;
+  notifyMessages: boolean;
+  notifyLessons: boolean;
+  notifyPlatform: boolean;
+}
+
+export type CoachKind = 'notes' | 'not_in_notes' | 'general' | 'faq' | 'action' | 'settings' | 'off_topic' | 'students';
+
+export interface NoteSource {
+  noteId: string;
+  lessonId: string | null;
+  lessonTitle: string | null;
+  date: string;
+  author: string | null;
+  ownNote: boolean;
+}
+
+export interface FaqSource {
+  faqId: string;
+  title: string;
+}
+
+export interface CoachAction {
+  id: string;
+  kind: string;
+  summary: string;
+  status: 'proposed' | 'done' | 'cancelled' | 'failed';
+  result: string | null;
+}
+
+export interface CoachMessage {
+  id: string;
+  portal: Portal;
+  role: 'user' | 'coach';
+  body: string;
+  kind: CoachKind | null;
+  sources: (NoteSource | FaqSource)[];
+  offerGeneral: boolean;
+  link: string | null;
+  createdAt: string;
+  actions: CoachAction[];
+}
+
+export interface HelpArticle {
+  id: string;
+  title: string;
+  body: string;
+}

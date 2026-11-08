@@ -3,35 +3,27 @@ import { apply, latestApplication, requestNewKey, withdraw } from '../lib/applic
 import { db } from '../lib/db.js';
 import { closeInstructorPortal, keyStatus, openInstructorPortal, portalSessionValid } from '../lib/instructor-key.js';
 import { created, PORTAL_HEADER, route } from '../lib/http.js';
+import {
+  accountDetails,
+  getSettings,
+  patchStudentProfile,
+  settingsFields,
+  STUDENT_PROFILE,
+  studentProfileFields,
+  updateAccountDetails,
+  updateSettings,
+} from '../lib/profile.js';
 
-const STUDENT_PROFILE = `
-  select handicap::float as handicap, dominant_hand as "dominantHand", home_course as "homeCourse", goals, bio,
-         updated_at as "updatedAt"
-    from student_profiles where user_id = $1`;
-
-// BluGreen is for adults: a birthday, when given, must be at least 18 years ago.
-function isAdult(day: string): boolean {
-  const d = new Date(`${day}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day) return false;
-  const limit = new Date();
-  limit.setUTCFullYear(limit.getUTCFullYear() - 18);
-  return d <= limit && d.getUTCFullYear() >= 1900;
-}
-
-const accountDetails = z.object({
-  displayName: z.string().trim().min(1).max(100).optional(),
-  birthday: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .refine(isAdult, 'Must be a real date at least 18 years ago')
-    .nullable()
-    .optional(),
-  phone: z
-    .string()
-    .trim()
-    .regex(/^[0-9+()\-. ]{7,30}$/, 'Digits, spaces and + ( ) - . only')
-    .nullable()
-    .optional(),
+route('me-settings', 'me/settings', {
+  GET: {
+    access: 'user',
+    handler: async ({ user }) => getSettings(user.id),
+  },
+  // Changes only the settings given.
+  PATCH: {
+    access: 'user',
+    handler: async (ctx) => updateSettings(ctx.user.id, await ctx.body(settingsFields)),
+  },
 });
 
 route('me', 'me', {
@@ -63,29 +55,8 @@ route('me', 'me', {
   },
   PATCH: {
     access: 'user',
-    handler: async (ctx) => {
-      const b = await ctx.body(accountDetails);
-      const r = await (await db()).query(
-        `update users
-            set display_name = coalesce($2, display_name),
-                birthday = case when $5 then $3::date else birthday end,
-                phone = case when $6 then $4 else phone end
-          where id = $1
-          returning display_name as "displayName", to_char(birthday, 'YYYY-MM-DD') as birthday, phone`,
-        [ctx.user.id, b.displayName ?? null, b.birthday ?? null, b.phone ?? null, b.birthday !== undefined,
-         b.phone !== undefined],
-      );
-      return r.rows[0];
-    },
+    handler: async (ctx) => updateAccountDetails(ctx.user.id, await ctx.body(accountDetails)),
   },
-});
-
-const studentProfile = z.object({
-  handicap: z.number().min(-10).max(54).nullable().optional(),
-  dominantHand: z.enum(['right', 'left']).nullable().optional(),
-  homeCourse: z.string().trim().max(200).nullable().optional(),
-  goals: z.string().trim().max(2000).nullable().optional(),
-  bio: z.string().trim().max(4000).nullable().optional(),
 });
 
 route('me-student-profile', 'me/student-profile', {
@@ -93,20 +64,18 @@ route('me-student-profile', 'me/student-profile', {
     access: 'user',
     handler: async ({ user }) => (await (await db()).query(STUDENT_PROFILE, [user.id])).rows[0] ?? null,
   },
+  // The whole profile: fields left out are cleared.
   PUT: {
     access: 'user',
     handler: async (ctx) => {
-      const p = await ctx.body(studentProfile);
-      const pool = await db();
-      await pool.query(
-        `insert into student_profiles (user_id, handicap, dominant_hand, home_course, goals, bio, updated_at)
-         values ($1, $2, $3, $4, $5, $6, now())
-         on conflict (user_id) do update
-           set handicap = excluded.handicap, dominant_hand = excluded.dominant_hand,
-               home_course = excluded.home_course, goals = excluded.goals, bio = excluded.bio, updated_at = now()`,
-        [ctx.user.id, p.handicap ?? null, p.dominantHand ?? null, p.homeCourse ?? null, p.goals ?? null, p.bio ?? null],
-      );
-      return (await pool.query(STUDENT_PROFILE, [ctx.user.id])).rows[0];
+      const p = await ctx.body(studentProfileFields);
+      return patchStudentProfile(ctx.user.id, {
+        handicap: p.handicap ?? null,
+        dominantHand: p.dominantHand ?? null,
+        homeCourse: p.homeCourse ?? null,
+        goals: p.goals ?? null,
+        bio: p.bio ?? null,
+      });
     },
   },
 });

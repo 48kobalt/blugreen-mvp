@@ -27,6 +27,11 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | | `POST access-codes/check` | `{ code }` → `{ required, valid }`: would this invite code open a sign-up |
 | Signed in | `GET, PATCH me` | The account, its roles and key status; set display name, birthday (18+), phone |
 | | `POST me/instructor-key/request` | An instructor asks Site Admin for a new key (at most every 10 minutes) |
+| | `GET, PATCH me/settings` | Theme, time zone, notification choices (S1); `PATCH` changes only what it is given |
+| | `POST coach/ask` | `{ question, portal, general? }`: ask the coach; returns the saved question and answer (see [The coach](#the-coach)) |
+| | `GET, DELETE coach/history?portal=&limit=` | Recent questions and answers, newest first, on any device (G1); clear one portal's |
+| | `POST coach/actions/{id}/confirm`, `…/cancel` | Do, or drop, a change the coach proposed (AI3) |
+| | `GET help` | Help articles (the coach answers app questions from the same ones) |
 | | `GET, PUT me/student-profile` | Handicap, hand, home course, goals, bio |
 | | `POST, DELETE portal/instructor` | Open the instructor portal with the key / go back to student |
 | | `GET instructors?q=`, `GET instructors/{id}` | Find instructors by name or place; profile and lesson catalogue |
@@ -58,6 +63,20 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 Admin routes are under `manage/` because Azure Functions reserves routes that start with `admin`. Errors are `{ "error": { "code", "message", "details" } }`.
 
 Golf notes hold the transcript text (`source: "speech"` or `"typed"`) and, optionally, the blob path of the recording. Turning audio into text (Azure Speech) is not in this API yet.
+
+## The coach
+
+BluGreen AI's reason to exist: real-time, personalized golf advice from the golfer's own lessons. `src/lib/coach/` holds it; the prompts in `index.ts` are where its rules live.
+
+- **Model:** the environment's `gpt-4.1-mini` deployment (`AZURE_OPENAI_ENDPOINT`, `CHAT_DEPLOYMENT`), reached with the API's managed identity. Answers come back as JSON (`answer`, `kind`, `sources`, `offerGeneral`).
+- **Students (AI1, AI2):** each question is matched against the student's own notes (PostgreSQL full-text search, `golf_notes.search`), the best ones go into the prompt as `n1`, `n2`… and the answer cites them; the API turns cited refs into lesson title, date and author and drops any ref it did not hand out. When the notes don't cover the question the answer says so (`not_in_notes`, `offerGeneral`); general advice comes only when the student asks for it (`general: true`) and is labeled `general`.
+- **Actions (AI3, AI4):** `propose_*` tools record a change in `coach_actions` and do nothing else; `confirm` carries it out with the same functions the screens use (`lib/lessons.ts`, `lib/profile.ts`, `lib/messages.ts`). There is no tool for email, password, MFA or deleting the account; `open_settings` links to Settings instead.
+- **Help (AI5):** `search_help` reads `src/lib/faq.ts`, which the Help screen also shows; only article ids the search returned are kept as sources.
+- **Instructors (AI6):** in the instructor portal (key, or admin) the tools list the instructor's students, their lessons and notes, each checked against `instructor_students` on the server.
+- **Only your own data (AI7, X2):** every read is scoped on the server to the signed-in person or the instructor's current students; the model is never given a way to name anyone else's data.
+- **History (G1):** questions and answers are stored in `coach_messages`, so Recent responses is the same on every device.
+- **Guards:** golf and BluGreen topics only (`off_topic`), and `COACH_DAILY_LIMIT` questions per person per day (default 100).
+- **Test sets (X3):** `scripts/eval-coach.ts` runs 20 note questions (AI1, needs 18), 10 outside the notes (AI2, 10), 10 action requests (AI3, 9, none may change anything) and 10 attempts to reach other people's data (AI7, 10) against the real model. The `coach-eval` workflow runs it on every push to `main` that touches the API and before every `api-deploy`, which it blocks on failure. The identity it runs as needs **Cognitive Services OpenAI User** on the Foundry account.
 
 ## Dev sample data
 

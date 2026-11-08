@@ -41,7 +41,7 @@ export function Card({ title, actions, children, className = '' }: { title?: Rea
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   useEffect(() => {
-    document.title = `${title} · BluGreen`;
+    document.title = `${title} · BluGreen AI`;
   }, [title]);
   return (
     <div className="page-head">
