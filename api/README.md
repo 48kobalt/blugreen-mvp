@@ -32,6 +32,11 @@ Azure Functions (Flex Consumption, Node.js 22, TypeScript, programming model v4)
 | | `GET, DELETE coach/history?portal=&limit=` | Recent questions and answers, newest first, on any device (G1); clear one portal's |
 | | `POST coach/actions/{id}/confirm`, `…/cancel` | Do, or drop, a change the coach proposed (AI3) |
 | | `GET help` | Help articles (the coach answers app questions from the same ones) |
+| | `POST me/age` | `{ birthday }`: a new account gives its date of birth; under 18 blocks the account (A2) |
+| | `PUT, DELETE me/photo` | The image itself as the body (JPEG, PNG or WebP, 2 MB); kept privately in Blob Storage (P1) |
+| | `GET people/{id}/photo` | A photo, to the person themselves, anyone for an instructor, and a student's instructor (P1) |
+| | `POST me/email/start`, `POST me/email/confirm` | `{ email }` sends a code to the new address; `{ code }` changes the sign-in email and tells the old one (P2) |
+| | `DELETE me/account` | `{ confirm: true }`: delete my account and login; an instructor's students keep their lessons and notes, labeled former instructor (A5) |
 | | `GET, PUT me/student-profile` | Handicap, hand, home course, goals, bio |
 | | `POST, DELETE portal/instructor` | Open the instructor portal with the key / go back to student |
 | | `GET instructors?q=`, `GET instructors/{id}` | Find instructors by name or place; profile and lesson catalogue |

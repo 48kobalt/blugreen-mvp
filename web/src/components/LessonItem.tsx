@@ -27,7 +27,8 @@ export function LessonItem({ lesson, who, actions }: { lesson: Lesson; who: stri
         </div>
         <div className="muted">
           {who}
-          {lesson.lessonType ? ` · ${fmtDuration(lesson.lessonType.durationMinutes)}` : ''}
+          {lesson.instructor.former && who === lesson.instructor.displayName ? ' (former instructor)' : ''}
+          {lesson.lessonType?.durationMinutes ? ` · ${fmtDuration(lesson.lessonType.durationMinutes)}` : ''}
         </div>
         <div className="muted">
           {when ? fmtDateTime(lesson.scheduledStart!) : lesson.preferredTimes ? `Prefers: ${lesson.preferredTimes}` : 'Not scheduled yet'}

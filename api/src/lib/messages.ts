@@ -25,7 +25,7 @@ const MESSAGE_FIELDS = `
   case when $1::uuid is null then m.from_site_admin else (m.sender_id = $1 and not m.from_site_admin) end as mine,
   json_build_object(
     'id', case when m.from_site_admin then '${SITE_ADMIN}' else m.sender_id::text end,
-    'displayName', case when m.from_site_admin then '${SITE_ADMIN_NAME}' else coalesce(s.display_name, '') end
+    'displayName', case when m.from_site_admin then '${SITE_ADMIN_NAME}' else coalesce(s.display_name, 'Former member') end
   ) as "from"`;
 
 // Personal view ($1 = user): partner is Site Admin for any Site Admin message, else the other person.
@@ -98,7 +98,7 @@ export async function markRead(viewer: string | null, partner: Partner): Promise
 /** People this account can message: its instructor, its students, and Site Admin. */
 export async function contacts(userId: string) {
   const r = await (await db()).query(
-    `select u.id, u.display_name as "displayName",
+    `select u.id, u.display_name as "displayName", u.photo_updated_at as "photoUpdatedAt",
             case when l.student_id = $1 then 'instructor' else 'student' end as relation
        from instructor_students l
        join users u on u.id = case when l.student_id = $1 then l.instructor_id else l.student_id end

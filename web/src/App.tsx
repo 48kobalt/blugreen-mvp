@@ -28,6 +28,7 @@ import StudentInstructor from './pages/student/StudentInstructor';
 import StudentLessons from './pages/student/StudentLessons';
 import StudentNotes from './pages/student/StudentNotes';
 import StudentProfilePage from './pages/student/StudentProfilePage';
+import { birthdayLimits } from './pages/shared/AccountCard';
 
 export default function App() {
   if (!config.devUser) {
@@ -78,6 +79,22 @@ function Boot() {
       </div>
     );
   }
+  if (error instanceof ApiError && error.code === 'account_blocked') {
+    return (
+      <div className="center-screen">
+        <div className="card narrow">
+          <Logo />
+          <h1>BluGreen AI is for adults</h1>
+          <p>You need to be 18 or older to use BluGreen AI during this test. Thanks for your interest.</p>
+          {config.devUser ? null : (
+            <Button variant="secondary" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (error) {
     const notReady = error instanceof ApiError && (error.status === 503 || error.status === 502 || error.status === 404);
     return (
@@ -105,12 +122,57 @@ function Boot() {
       </div>
     );
   }
+  if (!loaded.me.birthday) {
+    return <AgeGate onDone={(err) => (err ? setError(err) : setAttempt((n) => n + 1))} />;
+  }
   return (
     <SessionProvider me={loaded.me} settings={loaded.settings}>
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
     </SessionProvider>
+  );
+}
+
+/** A2: a new account gives its date of birth once; BluGreen is for adults. */
+function AgeGate({ onDone }: { onDone: (blocked?: unknown) => void }) {
+  const [birthday, setBirthday] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  const limits = birthdayLimits();
+  return (
+    <div className="center-screen">
+      <form
+        className="card narrow form age-gate"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(undefined);
+          try {
+            await api.post('me/age', { birthday });
+            onDone();
+          } catch (error) {
+            if (error instanceof ApiError && error.code === 'account_blocked') onDone(error);
+            else setErr(error);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Logo tagline />
+        <h1>One more thing</h1>
+        <p className="muted">BluGreen AI is for adults 18 and over. What's your date of birth?</p>
+        <label className="visually-hidden" htmlFor="dob">
+          Date of birth
+        </label>
+        {/* No max here: an honest younger date must reach the API to be refused. */}
+        <input id="dob" type="date" required min={limits.min} max={new Date().toISOString().slice(0, 10)} value={birthday} onChange={(e) => setBirthday(e.target.value)} />
+        <ErrorNote error={err} />
+        <Button type="submit" busy={busy} disabled={!birthday}>
+          Continue
+        </Button>
+      </form>
+    </div>
   );
 }
 

@@ -38,6 +38,14 @@ export class Reply {
 }
 export const created = (data: unknown) => new Reply(201, data);
 
+/** A file instead of JSON, e.g. a profile photo. Never cached by shared caches. */
+export class FileReply {
+  constructor(
+    readonly data: Buffer,
+    readonly contentType: string,
+  ) {}
+}
+
 type Handler = (ctx: Ctx) => Promise<unknown>;
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 type Endpoint = { access: Access; handler: Handler };
@@ -80,6 +88,9 @@ async function authorize(access: Access, req: HttpRequest): Promise<CurrentUser 
   const user = await ensureUser(await authenticate(req.headers), {
     accessCode: req.headers.get(ACCESS_CODE_HEADER) ?? undefined,
   });
+  if (user.blockedReason === 'under_18') {
+    throw new HttpError(403, 'account_blocked', 'BluGreen AI is for adults 18 and over.');
+  }
   if (access === 'admin' && !user.roles.has('admin')) throw new HttpError(403, 'forbidden', 'Admins only');
   if (access === 'instructor' && !user.roles.has('admin')) {
     if (!user.roles.has('instructor')) throw new HttpError(403, 'not_instructor', 'This account is not an instructor');
@@ -115,6 +126,13 @@ function dispatch(endpoints: Endpoints) {
       };
       const result = await endpoint.handler(ctx);
       if (result instanceof Reply) return json(result.status, result.data);
+      if (result instanceof FileReply) {
+        return {
+          status: 200,
+          body: result.data,
+          headers: { 'Content-Type': result.contentType, 'Cache-Control': 'private, max-age=300' },
+        };
+      }
       return result === undefined ? { status: 204 } : json(200, result);
     } catch (err) {
       return errorResponse(err, log);
@@ -157,8 +175,8 @@ export function route(name: string, template: string, endpoints: Endpoints): voi
 export async function invoke(
   method: Method,
   path: string,
-  opts: { headers?: Record<string, string>; body?: unknown } = {},
-): Promise<{ status: number; body: any }> {
+  opts: { headers?: Record<string, string>; body?: unknown; raw?: { data: Buffer; contentType: string } } = {},
+): Promise<{ status: number; body: any; headers?: Record<string, string> }> {
   const [pathname, search = ''] = path.split('?');
   // Literal routes win over parameterized ones, like the Functions host.
   const candidates = [...routes].sort((a, b) => a.keys.length - b.keys.length);
@@ -169,12 +187,20 @@ export async function invoke(
     const req = new Request({
       method,
       url: `http://localhost/api/${pathname}${search ? `?${search}` : ''}`,
-      headers: { 'content-type': 'application/json', ...opts.headers },
+      headers: { 'content-type': opts.raw?.contentType ?? 'application/json', ...opts.headers },
       params,
-      body: opts.body === undefined ? undefined : { string: JSON.stringify(opts.body) },
+      body: opts.raw
+        ? { bytes: opts.raw.data }
+        : opts.body === undefined
+          ? undefined
+          : { string: JSON.stringify(opts.body) },
     });
     const res = await r.handle(req, { error: console.error, log: () => {} } as unknown as InvocationContext);
-    return { status: res.status ?? 200, body: res.jsonBody };
+    return {
+      status: res.status ?? 200,
+      body: 'jsonBody' in res ? res.jsonBody : res.body,
+      headers: res.headers as Record<string, string> | undefined,
+    };
   }
   return { status: 404, body: undefined };
 }

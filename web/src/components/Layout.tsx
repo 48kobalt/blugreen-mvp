@@ -146,14 +146,14 @@ export default function Layout() {
           ))}
         </nav>
         <Link to={which === 'instructor' ? '/instructor/profile' : '/student/profile'} className="topbar-avatar" aria-label="Your profile">
-          <Avatar name={me.displayName || me.email || '?'} size={34} />
+          <Avatar name={me.displayName || me.email || '?'} size={34} userId={me.id} photo={me.photoUpdatedAt} />
         </Link>
       </header>
 
       {menuOpen ? <div className="scrim" onClick={() => setMenuOpen(false)} aria-hidden /> : null}
       <nav id="breakout-menu" ref={drawer} className={`drawer${menuOpen ? ' open' : ''}`} aria-label="Menu" aria-hidden={!menuOpen} inert={!menuOpen}>
         <div className="drawer-head">
-          <Avatar name={me.displayName || me.email || '?'} size={40} />
+          <Avatar name={me.displayName || me.email || '?'} size={40} userId={me.id} photo={me.photoUpdatedAt} />
           <div className="drawer-who">
             <strong>{me.displayName || 'New golfer'}</strong>
             <span className="muted small">{me.email}</span>

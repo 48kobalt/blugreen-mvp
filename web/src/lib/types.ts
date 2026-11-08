@@ -13,6 +13,7 @@ export interface Me {
   instructorPortalOpen: boolean;
   /** False for admins, who open the instructor portal without a key. */
   instructorKeyRequired: boolean;
+  photoUpdatedAt: string | null;
 }
 
 export interface StudentProfile {
@@ -33,6 +34,10 @@ export interface InstructorProfile {
 export interface Person {
   id: string;
   displayName: string;
+  /** When their photo last changed; null or missing when they have none. */
+  photoUpdatedAt?: string | null;
+  /** Set on a lesson's instructor who has deleted their account (A5). */
+  former?: boolean;
 }
 
 export interface LessonType {
@@ -58,7 +63,7 @@ export interface Lesson {
   updatedAt: string;
   student: Person;
   instructor: Person;
-  lessonType: { id: string; title: string; durationMinutes: number } | null;
+  lessonType: { id: string | null; title: string; durationMinutes: number | null } | null;
 }
 
 export interface Note {
@@ -94,6 +99,7 @@ export interface MyInstructor {
 export interface StudentLink {
   id: string;
   displayName: string;
+  photoUpdatedAt: string | null;
   email: string | null;
   phone: string | null;
   status: 'pending' | 'active';

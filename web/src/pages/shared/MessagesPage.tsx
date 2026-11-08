@@ -63,7 +63,7 @@ export default function MessagesPage({ mode, embedded }: { mode: 'personal' | 'a
               {newContacts.map((c) => (
                 <li key={c.id}>
                   <button type="button" className={c.id === withId ? 'convo on' : 'convo'} onClick={() => open(c.id)}>
-                    <Avatar name={c.displayName} />
+                    <Avatar name={c.displayName} userId={c.id} photo={c.photoUpdatedAt} />
                     <span className="convo-main">
                       <strong>{c.displayName}</strong>
                       <span className="muted small">{c.relation === 'site-admin' ? 'BluGreen support' : `Your ${c.relation}`}</span>

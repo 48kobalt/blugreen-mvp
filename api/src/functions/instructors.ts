@@ -6,7 +6,7 @@ import { LESSON_TYPE } from '../lib/shapes.js';
 // Students find instructors by name. The instructor key is never exposed.
 
 const INSTRUCTOR = `
-  select u.id, u.display_name as "displayName", p.bio, p.location, p.specialties, p.certifications
+  select u.id, u.display_name as "displayName", u.photo_updated_at as "photoUpdatedAt", p.bio, p.location, p.specialties, p.certifications
     from users u
     join user_roles r on r.user_id = u.id and r.role = 'instructor'
     left join instructor_profiles p on p.user_id = u.id`;

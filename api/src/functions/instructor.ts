@@ -121,7 +121,7 @@ route('instructor-lesson-type', 'instructor/lesson-types/{id}', {
 });
 
 const STUDENT = `
-  select u.id, u.display_name as "displayName", u.email, u.phone, l.status, l.requested_at as "requestedAt",
+  select u.id, u.display_name as "displayName", u.photo_updated_at as "photoUpdatedAt", u.email, u.phone, l.status, l.requested_at as "requestedAt",
          l.accepted_at as "acceptedAt",
          json_build_object('handicap', p.handicap::float, 'dominantHand', p.dominant_hand,
                            'homeCourse', p.home_course, 'goals', p.goals, 'bio', p.bio) as profile
