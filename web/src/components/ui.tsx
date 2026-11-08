@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { initials } from '../lib/format';
+import { usePhoto } from '../lib/photos';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -156,10 +157,12 @@ export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'gree
   return <span className={`badge badge-${tone}`}>{children}</span>;
 }
 
-export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+/** A person's photo, or their initials until there is one. */
+export function Avatar({ name, size = 36, userId, photo }: { name: string; size?: number; userId?: string | null; photo?: string | null }) {
+  const url = usePhoto(userId, photo);
   return (
     <span className="avatar" style={{ width: size, height: size, fontSize: size * 0.4 }} aria-hidden>
-      {initials(name)}
+      {url ? <img src={url} alt="" width={size} height={size} /> : initials(name)}
     </span>
   );
 }

@@ -84,7 +84,7 @@ export default function StudentDetail() {
       <div className="dash">
         <Card title="About">
           <div className="person">
-            <Avatar name={s.displayName} size={48} />
+            <Avatar name={s.displayName} size={48} userId={s.id} photo={s.photoUpdatedAt} />
             <div className="person-main">
               <dl className="facts">
                 {p.handicap != null ? (

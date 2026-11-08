@@ -60,6 +60,22 @@ Then set `assignRoles = true` and run the deploy again.
    Leave **Deployment branches** open, or the pull request `what-if` cannot run.
 2. **Optional:** put your own Entra object ID and sign-in name in `adminObjectId` / `adminPrincipalName` to sign in to PostgreSQL yourself (and, once roles are on, manage Key Vault secrets). Add your IP to `postgresAllowedIpRanges` to connect from your machine.
 
+## Sign-in tenant settings (External ID)
+
+Some success criteria are met by settings in the External ID tenant (`blugreeniddev` for Dev), not by code. Set them in the [Microsoft Entra admin center](https://entra.microsoft.com), signed in to that tenant:
+
+| Criterion | Setting |
+| --- | --- |
+| **A3** five failed sign-ins lock for 15 minutes | **Authentication methods > Password protection**: Lockout threshold `5`, Lockout duration `900` seconds. |
+| **A3** password strength | External ID requires 8–256 characters with three of upper case, lower case, digits and symbols for local accounts; add BluGreen-specific words under *Custom banned passwords* on the same page. External ID does not offer password-history (reuse) rules. |
+| **A3/P2** two-step sign-in (MFA) | **Conditional Access > New policy**: all users, the BluGreen apps, grant *Require multifactor authentication*. External ID uses an email one-time code as the second step. |
+| **A4** Sign in with Google | Create an OAuth client in Google Cloud (redirect URIs `https://blugreeniddev.ciamlogin.com/<tenant id>/federation/oauth2` and `https://blugreeniddev.ciamlogin.com/blugreeniddev.onmicrosoft.com/federation/oauth2`), then **External Identities > All identity providers > Google** with its client ID and secret, and tick Google under the user flow's **Identity providers**. |
+| **A4** Sign in with Apple | Needs an Apple Developer account ($99 a year): a Services ID, a key and the team ID. Then **External Identities > All identity providers > Apple**, and tick Apple under the user flow. |
+| **A4** one account per email | Leave **Email** as a sign-in identifier, so a Google or Apple sign-in with an existing email reaches the same account. |
+| **A6** sessions | The web app keeps people signed in across browser restarts and ends the session on Sign out. The tenant's session lifetime (Conditional Access *Sign-in frequency*) sets how long an unused session lasts. |
+
+Once Google or Apple is ticked on the user flow, their buttons appear on the BluGreen sign-in page; the app needs no change.
+
 ## Deploying
 
 - **On pull request:** `mvp-validate` builds and lints the Bicep, then runs `what-if` against Dev.

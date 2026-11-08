@@ -7,7 +7,7 @@ export function InstructorCard({ instructor, actions }: { instructor: Instructor
   const lessonTypes = 'lessonTypes' in instructor ? instructor.lessonTypes : null;
   return (
     <div className="person">
-      <Avatar name={instructor.displayName} size={48} />
+      <Avatar name={instructor.displayName} size={48} userId={instructor.id} photo={instructor.photoUpdatedAt} />
       <div className="person-main">
         <strong>{instructor.displayName}</strong>
         <div className="muted">{[instructor.location, instructor.certifications].filter(Boolean).join(' · ')}</div>

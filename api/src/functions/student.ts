@@ -10,7 +10,7 @@ import { LESSON, NOTE } from '../lib/shapes.js';
 
 const MY_INSTRUCTOR = `
   select l.status, l.requested_at as "requestedAt", l.accepted_at as "acceptedAt",
-         json_build_object('id', u.id, 'displayName', u.display_name, 'location', p.location) as instructor
+         json_build_object('id', u.id, 'displayName', u.display_name, 'location', p.location, 'photoUpdatedAt', u.photo_updated_at) as instructor
     from instructor_students l
     join users u on u.id = l.instructor_id
     left join instructor_profiles p on p.user_id = u.id

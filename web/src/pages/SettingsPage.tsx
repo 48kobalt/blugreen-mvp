@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Button, Card, ErrorNote, Field, Notice, PageHeader } from '../components/ui';
-import { signIn } from '../lib/auth';
+import { Card, ErrorNote, Field, Notice, PageHeader } from '../components/ui';
+import SecurityCard from './SecurityCard';
 import { config } from '../lib/config';
 import { fmtDateTime, zoneLabel } from '../lib/format';
 import { useAction } from '../lib/hooks';
@@ -27,7 +27,7 @@ const COMMON_ZONES = [
  * account, so it is the same on every device.
  */
 export default function SettingsPage() {
-  const { me, settings, saveSettings } = useSession();
+  const { settings, saveSettings } = useSession();
   const { hash } = useLocation();
   const act = useAction();
   const [saved, setSaved] = useState<string>();
@@ -93,24 +93,7 @@ export default function SettingsPage() {
         </div>
       </Card>
 
-      <Card title="Security">
-        <div id="security">
-          <dl className="facts">
-            <dt>Signed in as</dt>
-            <dd>{me.email ?? '—'}</dd>
-          </dl>
-          <p className="muted small">
-            Your password and sign-in codes are handled by the secure BluGreen sign-in page. For your safety the coach can't change
-            them.
-          </p>
-          {config.devUser ? null : (
-            <Button variant="secondary" onClick={() => void signIn({ reauth: true, loginHint: me.email ?? undefined })}>
-              Change password
-            </Button>
-          )}
-          <p className="muted small">On the sign-in page, choose "Forgot password?" and follow the code sent to your email to set a new one.</p>
-        </div>
-      </Card>
+      <SecurityCard />
 
       <Card title="Help and contact">
         <div className="row">

@@ -54,6 +54,26 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
   return data as T;
 }
 
+/** A file from the API (e.g. a photo), fetched with the sign-in token. */
+export async function fetchBlob(path: string): Promise<Blob> {
+  const res = await fetch(`/api/${path}`, { headers: await headers() });
+  if (!res.ok) throw new ApiError(res.status, 'http_error', `Request failed (${res.status})`);
+  return res.blob();
+}
+
+/** Sends a file as the request body (e.g. a profile photo). */
+export async function putBlob<T>(path: string, blob: Blob): Promise<T> {
+  const h = await headers();
+  h['Content-Type'] = blob.type;
+  const res = await fetch(`/api/${path}`, { method: 'PUT', headers: h, body: blob });
+  const data = await res.json().catch(() => undefined);
+  if (!res.ok) {
+    const e = (data as { error?: { code?: string; message?: string } } | undefined)?.error;
+    throw new ApiError(res.status, e?.code ?? 'http_error', e?.message ?? `Request failed (${res.status})`);
+  }
+  return data as T;
+}
+
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),

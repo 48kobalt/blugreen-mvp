@@ -40,7 +40,7 @@ export default function Students() {
           <ul className="list">
             {pending.map((s) => (
               <li key={s.id} className="person">
-                <Avatar name={s.displayName} />
+                <Avatar name={s.displayName} userId={s.id} photo={s.photoUpdatedAt} />
                 <div className="person-main">
                   <strong>{s.displayName}</strong>
                   <div className="muted">Asked {fmtDate(s.requestedAt)}</div>
@@ -66,7 +66,7 @@ export default function Students() {
               {active.map((s) => (
                 <li key={s.id}>
                   <Link to={`/instructor/students/${s.id}`} className="person link-row">
-                    <Avatar name={s.displayName} />
+                    <Avatar name={s.displayName} userId={s.id} photo={s.photoUpdatedAt} />
                     <div className="person-main">
                       <strong>{s.displayName}</strong>
                       <div className="muted">

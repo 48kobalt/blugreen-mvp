@@ -5,6 +5,8 @@ import { directory, generatePassword, hasDirectory } from './directory.js';
 import { sendEmail } from './email.js';
 import { conflict, forbidden, HttpError, notFound } from './errors.js';
 import { issueKey } from './instructor-key.js';
+import { uploads } from './blobs.js';
+import { deleteAccountData } from './my-account.js';
 
 // The admin creates, edits and removes accounts (QA feedback, 2026-10-19). An account is two
 // things: the sign-in login in the External ID tenant and the BluGreen row here. Both change
@@ -162,6 +164,8 @@ export async function deleteAccount(adminId: string, userId: string, opts: { rem
     await directory().remove(cur.external_id);
     loginRemoved = true;
   }
-  await pool.query('delete from users where id = $1', [userId]);
+  await uploads().remove(`photos/${userId}`).catch(() => {});
+  // The same as deleting one's own account: an instructor's students keep their lessons (A5).
+  await tx((c) => deleteAccountData(c, userId));
   return { removed: true, loginRemoved };
 }

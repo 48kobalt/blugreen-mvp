@@ -33,8 +33,8 @@ route('me', 'me', {
     handler: async ({ user, req }) => {
       const isInstructor = user.roles.has('instructor');
       const isAdmin = user.roles.has('admin');
-      const details = (await (await db()).query<{ birthday: string | null; phone: string | null }>(
-        `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone from users where id = $1`,
+      const details = (await (await db()).query<{ birthday: string | null; phone: string | null; photo_updated_at: Date | null }>(
+        `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone, photo_updated_at from users where id = $1`,
         [user.id],
       )).rows[0];
       return {
@@ -44,6 +44,7 @@ route('me', 'me', {
         displayName: user.displayName,
         birthday: details?.birthday ?? null,
         phone: details?.phone ?? null,
+        photoUpdatedAt: details?.photo_updated_at ?? null,
         roles: [...user.roles].sort(),
         instructorKey: isInstructor ? await keyStatus(user.id) : { issued: false, lockedUntil: null },
         // Admins open the instructor portal without a key.

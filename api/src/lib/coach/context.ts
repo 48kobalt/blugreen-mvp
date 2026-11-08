@@ -27,9 +27,9 @@ interface NoteRow {
 }
 
 const NOTE_SELECT = `
-  select n.id, n.body, n.lesson_id, t.title as lesson_title,
+  select n.id, n.body, n.lesson_id, coalesce(t.title, l.former_lesson_title) as lesson_title,
          coalesce(l.scheduled_start, n.created_at) as date,
-         a.display_name as author, n.author_id = n.student_id as own
+         coalesce(a.display_name, n.former_author) as author, n.author_id = n.student_id as own
     from golf_notes n
     left join lessons l on l.id = n.lesson_id
     left join lesson_types t on t.id = l.lesson_type_id
@@ -123,9 +123,9 @@ export async function studentContext(studentId: string) {
 export async function myLessons(studentId: string) {
   const r = await (await db()).query(
     `select l.id, l.status, l.scheduled_start as "scheduledStart", l.location, t.title as "lessonType",
-            i.display_name as instructor
+            coalesce(i.display_name, l.former_instructor) as instructor
        from lessons l
-       join users i on i.id = l.instructor_id
+       left join users i on i.id = l.instructor_id
        left join lesson_types t on t.id = l.lesson_type_id
       where l.student_id = $1
       order by coalesce(l.scheduled_start, l.created_at) desc limit 20`,

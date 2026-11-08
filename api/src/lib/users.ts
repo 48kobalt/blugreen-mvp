@@ -12,6 +12,8 @@ export interface CurrentUser {
   displayName: string;
   isSeed: boolean;
   roles: Set<Role>;
+  /** Why the account may not use BluGreen, e.g. under_18. */
+  blockedReason: string | null;
 }
 
 interface UserRow {
@@ -21,14 +23,15 @@ interface UserRow {
   display_name: string;
   is_seed: boolean;
   roles: Role[];
+  blocked_reason: string | null;
 }
 
 const SELECT_USER = `
-  select u.id, u.external_id, u.email, u.display_name, u.is_seed,
+  select u.id, u.external_id, u.email, u.display_name, u.is_seed, u.blocked_reason,
          coalesce(array_agg(r.role) filter (where r.role is not null), '{}') as roles
     from users u left join user_roles r on r.user_id = u.id
    where u.external_id = $1
-   group by u.id`;
+   group by u.id, u.blocked_reason`;
 
 function toUser(r: UserRow): CurrentUser {
   return {
@@ -38,6 +41,7 @@ function toUser(r: UserRow): CurrentUser {
     displayName: r.display_name,
     isSeed: r.is_seed,
     roles: new Set(r.roles),
+    blockedReason: r.blocked_reason,
   };
 }
 
