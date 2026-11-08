@@ -11,6 +11,8 @@ export interface Me {
   roles: Role[];
   instructorKey: { issued: boolean; lockedUntil: string | null };
   instructorPortalOpen: boolean;
+  /** False for admins, who open the instructor portal without a key. */
+  instructorKeyRequired: boolean;
 }
 
 export interface StudentProfile {
@@ -139,11 +141,44 @@ export interface AdminUser {
   lastSeenAt: string | null;
   roles: Role[];
   instructorKey: { issuedAt: string; failedAttempts: number; lockedUntil: string | null } | null;
+  /** False for a sample account no test login has claimed yet. */
+  hasLogin: boolean;
+  createdBy: Person | null;
+  accessCode: { id: string; label: string } | null;
 }
 
 export interface KeyDelivery {
   keyEmailed: boolean;
+  /** Shown to the admin once, to copy. */
+  instructorKey: string;
+}
+
+export interface CreatedAccount {
+  user: AdminUser;
+  welcomeEmailed: boolean;
+  keyEmailed?: boolean;
   instructorKey?: string;
+}
+
+export interface AccessCode {
+  id: string;
+  code: string;
+  label: string;
+  createdAt: string;
+  expiresAt: string | null;
+  revokedAt: string | null;
+  usedAt: string | null;
+  usedBy: (Person & { email: string | null }) | null;
+  status: 'open' | 'used' | 'revoked' | 'expired';
+}
+
+export interface TestLogin {
+  key: string;
+  name: string;
+  role: 'instructor' | 'student';
+  email: string;
+  login: { email: string; password: string } | null;
+  account: { id: string; displayName: string; linked: boolean; instructorKeyIssued: boolean } | null;
 }
 
 export interface SeedResult {

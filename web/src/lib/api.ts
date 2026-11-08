@@ -1,3 +1,4 @@
+import { savedAccessCode } from './access-code';
 import { accessToken } from './auth';
 import { config } from './config';
 import { portalSession, setPortalSession } from './portal';
@@ -22,6 +23,8 @@ async function headers(): Promise<Record<string, string>> {
   else h.Authorization = `Bearer ${await accessToken()}`;
   const portal = portalSession();
   if (portal) h['X-Portal-Session'] = portal;
+  const code = savedAccessCode();
+  if (code) h['X-Access-Code'] = code;
   return h;
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button } from '../components/ui';
+import AccessCodeForm from '../components/AccessCodeForm';
+import { Button, Modal } from '../components/ui';
 import { signIn } from '../lib/auth';
 import { config } from '../lib/config';
 import Logo from '../components/Logo';
@@ -7,10 +8,17 @@ import Logo from '../components/Logo';
 /** Signed out: what BluGreen is, and sign in or create an account. */
 export default function Landing({ misconfigured }: { misconfigured?: boolean }) {
   const [busy, setBusy] = useState<'in' | 'up'>();
+  const [askCode, setAskCode] = useState(false);
   const go = (signUp: boolean) => {
     setBusy(signUp ? 'up' : 'in');
     signIn({ signUp }).catch(() => setBusy(undefined));
   };
+  const codeStep = (
+    <Modal open={askCode} title="Create your account" onClose={() => setAskCode(false)}>
+      <p>BluGreen AI is invitation-only while we test it with friends and family. Enter the invite code you were given.</p>
+      <AccessCodeForm submitLabel="Continue to sign-up" onAccepted={() => go(true)} />
+    </Modal>
+  );
   return (
     <div className="landing">
       <header className="landing-bar">
@@ -30,11 +38,12 @@ export default function Landing({ misconfigured }: { misconfigured?: boolean }) 
             <Button className="btn-lg btn-on-dark" busy={busy === 'in'} onClick={() => go(false)}>
               Sign in
             </Button>
-            <Button className="btn-lg btn-outline-light" busy={busy === 'up'} onClick={() => go(true)}>
+            <Button className="btn-lg btn-outline-light" busy={busy === 'up'} onClick={() => setAskCode(true)}>
               Create an account
             </Button>
           </div>
         )}
+        {codeStep}
       </main>
       <section className="landing-cards">
         <div className="landing-card student">

@@ -1,13 +1,19 @@
-import { Notice } from '../../components/ui';
+import { Notice, Secret } from '../../components/ui';
 import type { KeyDelivery } from '../../lib/types';
 
-/** What happened to a new instructor key: emailed, or shown here because the email failed. */
+/** A new instructor key, shown once to copy, and whether the email to its owner went out. */
 export function KeyResult({ name, result }: { name: string; result: KeyDelivery }) {
-  if (result.keyEmailed) return <Notice kind="success">The instructor key was emailed to {name}.</Notice>;
   return (
-    <Notice kind="warn">
-      The email to {name} could not be sent. Their instructor key is <strong className="mono">{result.instructorKey}</strong>.
-      Pass it on privately; it is not shown again.
+    <Notice kind={result.keyEmailed ? 'success' : 'warn'}>
+      <p>
+        {name}'s instructor key: <Secret value={result.instructorKey} label="Instructor key" />
+      </p>
+      <p className="small">
+        {result.keyEmailed
+          ? 'It was also emailed to them. If it does not arrive (check junk mail), pass it on privately.'
+          : 'The email to them could not be sent, so pass it on privately.'}{' '}
+        It is not shown again.
+      </p>
     </Notice>
   );
 }

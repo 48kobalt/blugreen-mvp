@@ -1,3 +1,4 @@
+import { redeemCode } from './access-codes.js';
 import type { Identity } from './auth.js';
 import { config } from './config.js';
 import { db, tx } from './db.js';
@@ -41,16 +42,19 @@ function toUser(r: UserRow): CurrentUser {
 }
 
 /**
- * Finds the caller's account, creating it on first sign-in (sign-up is open). Every account
- * is a student; instructor comes with an instructor key; admin comes from ADMIN_EXTERNAL_IDS.
+ * Finds the caller's account, creating it on first sign-in. Every account is a student;
+ * instructor comes with an instructor key; admin comes from ADMIN_EXTERNAL_IDS. While
+ * REQUIRE_ACCESS_CODE is on, a new account needs an unused invite code (accessCode), except
+ * for admins and Dev sample accounts; accounts the admin creates already exist.
  */
-export async function ensureUser(identity: Identity): Promise<CurrentUser> {
+export async function ensureUser(identity: Identity, opts: { accessCode?: string } = {}): Promise<CurrentUser> {
   const pool = await db();
   let row = (await pool.query<UserRow>(SELECT_USER, [identity.externalId])).rows[0];
 
   if (!row) {
     await tx(async (c) => {
       let userId: string | undefined;
+      let claimedSeed = false;
 
       // Dev: a test login whose email matches a seed account takes that account over.
       if (config().allowsSeed && identity.email) {
@@ -63,6 +67,7 @@ export async function ensureUser(identity: Identity): Promise<CurrentUser> {
           [identity.externalId, identity.email],
         );
         userId = claimed.rows[0]?.id;
+        claimedSeed = !!userId;
       }
 
       if (!userId) {
@@ -72,6 +77,12 @@ export async function ensureUser(identity: Identity): Promise<CurrentUser> {
           [identity.externalId, identity.email ?? null, identity.name ?? ''],
         );
         userId = inserted.rows[0]?.id;
+        const exempt = claimedSeed || config().adminExternalIds.includes(identity.externalId);
+        if (userId && config().requireAccessCode && !exempt) {
+          // Throws (and so rolls back the new account) when the code is missing or not valid.
+          const codeId = await redeemCode(c, opts.accessCode, userId);
+          await c.query('update users set access_code_id = $2 where id = $1', [userId, codeId]);
+        }
       }
 
       if (userId) {

@@ -12,7 +12,8 @@ const { app, HttpRequest: Request } = functions;
  * Who may call an endpoint:
  * - public: anyone
  * - user: any signed-in account (acting as a student)
- * - instructor: an instructor with an unlocked instructor portal (X-Portal-Session header)
+ * - instructor: an instructor with an unlocked instructor portal (X-Portal-Session header),
+ *   or an admin, who never needs a key (Ken's QA feedback, 2026-10-19)
  * - admin: an admin account
  */
 export type Access = 'public' | 'user' | 'instructor' | 'admin';
@@ -43,6 +44,8 @@ type Endpoint = { access: Access; handler: Handler };
 type Endpoints = Partial<Record<Method, Endpoint>>;
 
 export const PORTAL_HEADER = 'x-portal-session';
+/** The invite code a brand-new account signs up with. */
+export const ACCESS_CODE_HEADER = 'x-access-code';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A route parameter that must be a UUID; anything else is a 404. */
@@ -74,9 +77,11 @@ function errorResponse(err: unknown, log: InvocationContext): HttpResponseInit {
 
 async function authorize(access: Access, req: HttpRequest): Promise<CurrentUser | undefined> {
   if (access === 'public') return undefined;
-  const user = await ensureUser(await authenticate(req.headers));
+  const user = await ensureUser(await authenticate(req.headers), {
+    accessCode: req.headers.get(ACCESS_CODE_HEADER) ?? undefined,
+  });
   if (access === 'admin' && !user.roles.has('admin')) throw new HttpError(403, 'forbidden', 'Admins only');
-  if (access === 'instructor') {
+  if (access === 'instructor' && !user.roles.has('admin')) {
     if (!user.roles.has('instructor')) throw new HttpError(403, 'not_instructor', 'This account is not an instructor');
     if (!(await portalSessionValid(user.id, req.headers.get(PORTAL_HEADER) ?? undefined))) {
       throw new HttpError(403, 'instructor_portal_locked', 'Enter your instructor key to open the instructor portal');

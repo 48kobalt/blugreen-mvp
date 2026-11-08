@@ -44,6 +44,22 @@ export function config() {
     },
     // Dev seed emails, e.g. "you+{name}@example.com", so test logins can claim seed accounts.
     seedEmailTemplate: process.env.SEED_EMAIL_TEMPLATE || '{name}@seed.blugreengolf.com',
+    // A new account needs an invite code from the admin (on everywhere except local by default).
+    requireAccessCode: process.env.REQUIRE_ACCESS_CODE
+      ? process.env.REQUIRE_ACCESS_CODE === 'true'
+      : env !== 'local',
+    // The External ID tenant's Microsoft Graph, for admin account management and Dev test logins.
+    graph: {
+      tenantId: process.env.GRAPH_TENANT_ID || undefined,
+      clientId: process.env.GRAPH_CLIENT_ID || undefined,
+      // The tenant's <name>.onmicrosoft.com domain: the issuer of email sign-in identities.
+      tenantDomain: process.env.GRAPH_TENANT_DOMAIN || undefined,
+      // Only if the app registration uses a secret (a Key Vault reference) instead of trusting
+      // the API's managed identity.
+      clientSecret: process.env.GRAPH_CLIENT_SECRET || undefined,
+    },
+    keyVaultUri: process.env.KEY_VAULT_URI || undefined,
+    managedIdentityClientId: process.env.AZURE_CLIENT_ID || undefined,
     instructorKey: {
       maxAttempts: 5,
       lockMinutes: 15,

@@ -297,6 +297,17 @@ details summary { cursor: pointer; color: var(--green); font-weight: 600; paddin
 
 .application blockquote { margin: 0.4rem 0; }
 .admin-user .row { margin-top: 0.3rem; }
+.btn-ghost-danger { color: var(--red); }
+.btn-ghost-danger:hover:not(:disabled) { background: #fdecea; }
+.check { display: flex; gap: 0.5rem; align-items: center; font-weight: 500; }
+.inline-form { grid-template-columns: 2fr 1fr auto; align-items: end; }
+@media (max-width: 620px) { .inline-form { grid-template-columns: 1fr; } }
+
+/* A value to hand on: key, password, invite code */
+.secret { display: inline-flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; max-width: 100%; }
+.secret code { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0.15rem 0.45rem; overflow-wrap: anywhere; user-select: all; }
+.btn-copy { min-height: 36px; padding: 0.2rem 0.6rem; font-size: 0.85rem; }
+.code-input { font-family: ui-monospace, Consolas, monospace; font-size: 1.3rem; letter-spacing: 0.15em; text-transform: uppercase; text-align: center; }
 
 /* Signed out */
 .center-screen { min-height: 100vh; display: grid; place-items: center; padding: 1rem; }

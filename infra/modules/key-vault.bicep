@@ -14,6 +14,9 @@ param softDeleteRetentionInDays int = 7
 @description('Principal ID of the API identity. Empty skips its role assignment.')
 param apiPrincipalId string = ''
 
+@description('Also let the API identity write secrets (Dev test-login passwords). Dev only.')
+param apiWritesSecrets bool = false
+
 @description('Object ID of a person who manages secrets. Empty skips it.')
 param adminObjectId string = ''
 
@@ -56,6 +59,16 @@ resource apiSecretsUser 'Microsoft.Authorization/roleAssignments@2022-04-01' = i
     principalId: apiPrincipalId
     principalType: 'ServicePrincipal'
     roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsUser)
+  }
+}
+
+resource apiSecretsOfficer 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (!empty(apiPrincipalId) && apiWritesSecrets) {
+  name: guid(vault.id, apiPrincipalId, keyVaultSecretsOfficer)
+  scope: vault
+  properties: {
+    principalId: apiPrincipalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', keyVaultSecretsOfficer)
   }
 }
 
