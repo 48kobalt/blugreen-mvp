@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Card, ErrorNote, Notice } from '../../components/ui';
+import { Button, Card, ErrorNote, Notice, Secret } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAction } from '../../lib/hooks';
 import { useSession } from '../../lib/session';
@@ -57,7 +57,7 @@ export default function SampleData() {
           <ul>
             {keys.map((k) => (
               <li key={k.name}>
-                {k.name}: <strong className="mono">{k.key}</strong>
+                {k.name}: <Secret value={k.key} label="Instructor key" />
               </li>
             ))}
           </ul>

@@ -7,8 +7,10 @@ interface Session {
   me: Me;
   reloadMe: () => Promise<void>;
   has: (role: Role) => boolean;
-  /** This browser holds an unexpired instructor portal session. */
+  /** This browser holds an unexpired instructor portal session, or this is an admin (no key needed). */
   portalOpen: boolean;
+  /** False for admins. */
+  keyRequired: boolean;
   /** Opens the instructor portal with the 6-digit key. Throws ApiError on a wrong or locked key. */
   unlockInstructor: (key: string) => Promise<void>;
   /** Ends the instructor portal session everywhere; the key is needed again. */
@@ -47,7 +49,8 @@ export function SessionProvider({ me: initial, children }: { me: Me; children: R
       me,
       reloadMe,
       has: (role) => me.roles.includes(role),
-      portalOpen: portalOpen && me.roles.includes('instructor'),
+      portalOpen: me.roles.includes('admin') || (portalOpen && me.roles.includes('instructor')),
+      keyRequired: !me.roles.includes('admin'),
       unlockInstructor,
       lockInstructor,
     }),

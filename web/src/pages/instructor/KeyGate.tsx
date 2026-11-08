@@ -1,8 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, ErrorNote, PageHeader } from '../../components/ui';
-import { ApiError } from '../../lib/api';
+import { Button, Card, ErrorNote, Notice, PageHeader } from '../../components/ui';
+import { api, ApiError } from '../../lib/api';
 import { fmtDateTime } from '../../lib/format';
+import { extractKey } from '../../lib/key-input';
 import { useSession } from '../../lib/session';
 import InstructorApplication from '../shared/InstructorApplication';
 
@@ -12,7 +13,22 @@ export default function KeyGate() {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
+  const [requested, setRequested] = useState(false);
+  const [requesting, setRequesting] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+
+  const requestKey = async () => {
+    setRequesting(true);
+    setError(undefined);
+    try {
+      await api.post('me/instructor-key/request');
+      setRequested(true);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   if (!has('instructor')) {
     return (
@@ -69,18 +85,21 @@ export default function KeyGate() {
           </div>
         ) : null}
         <form onSubmit={submit} className="keygate-form">
+          {/* No maxLength: it cut pasted text before the digits were picked out. */}
           <input
             ref={input}
             className="key-input"
             inputMode="numeric"
             autoComplete="one-time-code"
-            pattern="\d{6}"
-            maxLength={6}
             aria-label="Instructor key"
             placeholder="••••••"
             value={key}
             autoFocus
-            onChange={(e) => setKey(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(e) => setKey(extractKey(e.target.value))}
+            onPaste={(e) => {
+              e.preventDefault();
+              setKey(extractKey(e.clipboardData.getData('text')));
+            }}
             disabled={!!lockedUntil && new Date(lockedUntil) > new Date()}
           />
           <Button type="submit" busy={busy} disabled={key.length !== 6}>
@@ -101,9 +120,21 @@ export default function KeyGate() {
             ) : null}
           </>
         )}
-        <p className="muted small">
-          Forgot your key? Message <Link to="/student/messages?with=site-admin">Site Admin</Link> and we'll send a new one.
-        </p>
+        {me.instructorKey.issued ? (
+          requested ? (
+            <Notice kind="success">
+              Request sent. Site Admin will send you a new key; it also appears in your{' '}
+              <Link to="/student/messages?with=site-admin">messages</Link> with Site Admin.
+            </Notice>
+          ) : (
+            <p className="muted small">
+              Lost your key, or it didn't arrive?{' '}
+              <Button variant="ghost" busy={requesting} onClick={() => void requestKey()}>
+                Ask for a new key
+              </Button>
+            </p>
+          )
+        ) : null}
       </Card>
     </div>
   );

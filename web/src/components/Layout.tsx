@@ -30,7 +30,7 @@ const NAV: Record<Portal, { to: string; label: string; icon: string; end?: boole
 };
 
 export default function Layout() {
-  const { me, has, portalOpen, lockInstructor } = useSession();
+  const { me, has, portalOpen, keyRequired, lockInstructor } = useSession();
   const location = useLocation();
   const navigate = useNavigate();
   const section = location.pathname.split('/')[1];
@@ -131,7 +131,7 @@ export default function Layout() {
                   Admin
                 </Link>
               ) : null}
-              {portalOpen ? (
+              {portalOpen && keyRequired ? (
                 <button
                   role="menuitem"
                   type="button"

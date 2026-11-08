@@ -12,6 +12,7 @@ import '../src/functions/student.js';
 import '../src/functions/instructor.js';
 import '../src/functions/manage.js';
 import '../src/functions/messages.js';
+import '../src/functions/access.js';
 
 export const ISSUER = 'https://test-tenant.ciamlogin.com/test-tenant/v2.0';
 const keys = await generateKeyPair('RS256');
@@ -36,10 +37,10 @@ export async function token(
 export async function as(oid: string, email?: string, name?: string) {
   const bearer = await token(oid, { email, name });
   let portal: string | undefined;
-  const call = (method: Parameters<typeof invoke>[0], path: string, body?: unknown) =>
+  const call = (method: Parameters<typeof invoke>[0], path: string, body?: unknown, headers: Record<string, string> = {}) =>
     invoke(method, path, {
       body,
-      headers: { authorization: `Bearer ${bearer}`, ...(portal ? { 'x-portal-session': portal } : {}) },
+      headers: { authorization: `Bearer ${bearer}`, ...(portal ? { 'x-portal-session': portal } : {}), ...headers },
     });
   return {
     call,

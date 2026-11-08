@@ -20,7 +20,8 @@
   "dependencies": {
     "@azure/communication-email": "1.1.0",
     "@azure/functions": "4.16.5",
-    "@azure/identity": "4.13.3",
+    "@azure/identity": "4.14.1",
+    "@azure/keyvault-secrets": "4.12.0",
     "jose": "6.2.12",
     "pg": "8.23.1",
     "zod": "4.6.7"
@@ -29,6 +30,6 @@
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
   }
 }

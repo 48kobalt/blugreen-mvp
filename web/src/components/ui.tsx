@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { ApiError } from '../lib/api';
 import { initials } from '../lib/format';
 
@@ -111,6 +111,45 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
+}
+
+/** Copies text to the clipboard and says so. Falls back to selecting a hidden field. */
+export function CopyButton({ text, label = 'Copy' }: { text: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const t = document.createElement('textarea');
+      t.value = text;
+      t.setAttribute('readonly', '');
+      t.style.position = 'fixed';
+      t.style.opacity = '0';
+      document.body.appendChild(t);
+      t.select();
+      document.execCommand('copy');
+      t.remove();
+    }
+    setDone(true);
+    window.setTimeout(() => setDone(false), 2000);
+  };
+  return (
+    <button type="button" className="btn btn-ghost btn-copy" onClick={() => void copy()} aria-live="polite">
+      {done ? 'Copied' : label}
+    </button>
+  );
+}
+
+/** A value to hand on (key, password, code): monospace, selectable, with a copy button. */
+export function Secret({ value, label }: { value: string; label?: string }) {
+  return (
+    <span className="secret">
+      <code className="mono" aria-label={label}>
+        {value}
+      </code>
+      <CopyButton text={value} />
+    </span>
+  );
 }
 
 export function Badge({ tone = 'neutral', children }: { tone?: 'neutral' | 'green' | 'blue' | 'flag' | 'red'; children: ReactNode }) {

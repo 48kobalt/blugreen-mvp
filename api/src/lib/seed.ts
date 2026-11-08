@@ -72,6 +72,12 @@ export function seedEmail(key: string): string {
   return config().seedEmailTemplate.replace('{name}', key).toLowerCase();
 }
 
+/** The sample people who get Dev test logins. */
+export const SAMPLE_PEOPLE: { key: string; name: string; role: 'instructor' | 'student' }[] = [
+  { key: MICHAEL.key, name: MICHAEL.name, role: 'instructor' },
+  ...STUDENTS.map((s) => ({ key: s.key, name: s.name, role: 'student' as const })),
+];
+
 export interface SeedResult {
   created: boolean;
   removedAccounts: number;
@@ -90,11 +96,16 @@ const at = (days: number, hour = 15) => {
 async function addSeedUser(
   c: pg.PoolClient,
   p: { key: string; name: string; birthday: string; phone: string },
+  logins: Record<string, string>,
 ): Promise<string> {
+  // Attach the account straight to the person's Dev test login, if it has one and no other
+  // account uses it; otherwise a test login with the sample email claims it on first sign-in.
+  const login = logins[p.key];
+  const free = login ? !(await c.query('select 1 from users where external_id = $1', [login])).rowCount : false;
   const r = await c.query<{ id: string }>(
     `insert into users (external_id, email, display_name, birthday, phone, is_seed)
      values ($1, $2, $3, $4, $5, true) returning id`,
-    [`seed:${p.key}`, seedEmail(p.key), p.name, p.birthday, p.phone],
+    [free ? login : `seed:${p.key}`, seedEmail(p.key), p.name, p.birthday, p.phone],
   );
   await c.query(`insert into user_roles (user_id, role) values ($1, 'student')`, [r.rows[0].id]);
   return r.rows[0].id;
@@ -141,7 +152,10 @@ async function prepareSuperUser(c: pg.PoolClient, externalId: string, actorId: s
  * Loads the sample data if it is not there yet. With reset, first deletes all sample rows and
  * accounts. Returns the instructor keys it issued (Dev only).
  */
-export async function seed(opts: { reset?: boolean; actorId?: string | null } = {}): Promise<SeedResult> {
+export async function seed(
+  opts: { reset?: boolean; actorId?: string | null; logins?: Record<string, string> } = {},
+): Promise<SeedResult> {
+  const logins = opts.logins ?? {};
   if (!config().allowsSeed) throw new HttpError(403, 'seed_not_allowed', 'Sample data is only for Dev');
 
   return tx(async (c) => {
@@ -162,7 +176,7 @@ export async function seed(opts: { reset?: boolean; actorId?: string | null } = 
     const ids: Record<string, string> = {};
 
     // Michael and his catalogue.
-    const michael = await addSeedUser(c, MICHAEL);
+    const michael = await addSeedUser(c, MICHAEL, logins);
     ids.michael = michael;
     await c.query(`insert into student_profiles (user_id) values ($1)`, [michael]);
     const michaelKey = await issueKey(michael, opts.actorId ?? null, c);
@@ -189,7 +203,7 @@ export async function seed(opts: { reset?: boolean; actorId?: string | null } = 
         [student, michael],
       );
     for (const s of STUDENTS) {
-      const id = await addSeedUser(c, s);
+      const id = await addSeedUser(c, s, logins);
       ids[s.key] = id;
       await c.query(
         `insert into student_profiles (user_id, handicap, dominant_hand, home_course, goals, bio)

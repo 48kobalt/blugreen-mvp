@@ -31,6 +31,16 @@ param adminNotifyEmail = 'kobalt84@outlook.com'
 // sample account's email reaches the same inbox.
 param seedEmailTemplate = 'kobalt84+{name}@outlook.com'
 
+// Invitation-only: a new account needs an invite code from the admin screen (Ken, 2026-11-08).
+param requireAccessCode = true
+// Account management and the sample people's test logins go through the Dev tenant's Microsoft
+// Graph, as the blugreen-graph-dev app registration, which trusts id-api-blugreen-mvp-dev (no secret).
+param graphTenantId = '6987621f-7bc0-415f-a599-4eaf93fd92d0'
+param graphTenantDomain = 'blugreeniddev.onmicrosoft.com'
+param graphClientId = ''
+// Dev only: the API keeps the test-login passwords in Key Vault.
+param apiWritesSecrets = true
+
 param staticWebAppSku = 'Standard'
 param functionAlwaysReady = []
 param functionMaximumInstanceCount = 40

@@ -59,15 +59,15 @@ describe('instructor applications', () => {
     expect(list[0].applicant).toMatchObject({ displayName: 'Pat Pro', email: 'pat@example.com' });
   });
 
-  it('approval emails the key to the applicant, not the admin', async () => {
+  it('approval emails the key to the applicant and shows it to the admin once', async () => {
     const appId = (await admin.get('manage/instructor-applications')).body[0].id;
     const r = await admin.post(`manage/instructor-applications/${appId}/approve`);
     expect(r.status).toBe(200);
     expect(r.body).toMatchObject({ keyEmailed: true, application: { status: 'approved' } });
-    expect(r.body.instructorKey).toBeUndefined();
     expect(outbox).toHaveLength(1);
     expect(outbox[0].to).toEqual(['pat@example.com']);
     const key = outbox[0].text.match(/key: (\d{6})/)![1];
+    expect(r.body.instructorKey).toBe(key);
 
     expect((await pat.get('me')).body.roles).toEqual(['instructor', 'student']);
     expect((await pat.post('portal/instructor', { key })).status).toBe(200);
@@ -75,7 +75,7 @@ describe('instructor applications', () => {
     expect((await pat.post('me/instructor-application', {})).status).toBe(409);
   });
 
-  it('shows the admin the key only when the email fails', async () => {
+  it('a reset key reaches the admin whether or not the email is sent', async () => {
     const patId = (await pat.get('me')).body.id;
     mailWorks = false;
     const r = await admin.post(`manage/users/${patId}/instructor-key`);
@@ -83,7 +83,20 @@ describe('instructor applications', () => {
     expect(r.body.instructorKey).toMatch(/^\d{6}$/);
     mailWorks = true;
     const again = await admin.post(`manage/users/${patId}/instructor-key`);
-    expect(again.body).toEqual({ keyEmailed: true });
+    expect(again.body).toMatchObject({ keyEmailed: true });
+    expect(again.body.instructorKey).toMatch(/^\d{6}$/);
+    expect(again.body.instructorKey).not.toBe(r.body.instructorKey);
+  });
+
+  it('an instructor can ask Site Admin for a new key', async () => {
+    outbox.length = 0;
+    const r = await pat.post('me/instructor-key/request');
+    expect(r.body).toEqual({ requested: true });
+    // A second press within 10 minutes does not send again.
+    await pat.post('me/instructor-key/request');
+    expect(outbox.filter((m) => m.subject.includes('new instructor key'))).toHaveLength(1);
+    const inbox = (await admin.get('manage/conversations')).body;
+    expect(inbox[0].lastMessage.body).toMatch(/new instructor key/);
   });
 
   it('falls back to admin accounts when no inbox is set, and handles decline and withdraw', async () => {

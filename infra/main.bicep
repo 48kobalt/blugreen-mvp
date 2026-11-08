@@ -70,6 +70,24 @@ param adminNotifyEmail string = ''
 @description('Dev sample-data emails, with {name} replaced by the sample person, so test logins can take over sample accounts. Empty uses the API default.')
 param seedEmailTemplate string = ''
 
+@description('A new account needs an invite code the admin made (invitation-only).')
+param requireAccessCode bool = true
+
+@description('External ID tenant ID whose Microsoft Graph the API uses to create, edit and remove sign-in logins. Empty turns account management off.')
+param graphTenantId string = ''
+
+@description('Client ID of the app registration the API signs in to Graph as (it trusts the API identity; see api/README.md).')
+param graphClientId string = ''
+
+@description('The External ID tenant\'s <name>.onmicrosoft.com domain, the issuer of email sign-in identities.')
+param graphTenantDomain string = ''
+
+@description('Fallback only: the Key Vault secret holding a client secret for graphClientId, if it cannot trust the API identity. Empty (preferred) uses the API identity, with no secret.')
+param graphClientSecretName string = ''
+
+@description('Let the API identity write Key Vault secrets, for the Dev sample people\'s test-login passwords. Dev only.')
+param apiWritesSecrets bool = false
+
 // ---------------------------------------------------------------------------------------
 // SKUs and sizes
 // ---------------------------------------------------------------------------------------
@@ -252,6 +270,7 @@ module keyVault 'modules/key-vault.bicep' = {
     tags: tags
     softDeleteRetentionInDays: keyVaultSoftDeleteRetentionInDays
     apiPrincipalId: apiPrincipalId
+    apiWritesSecrets: apiWritesSecrets && environmentName == 'dev'
     adminObjectId: assignRoles ? adminObjectId : ''
     adminPrincipalType: adminPrincipalType
   }
@@ -414,6 +433,11 @@ module functionApp 'modules/function-app.bicep' = {
       SEED_EMAIL_TEMPLATE: seedEmailTemplate
       ADMIN_NOTIFY_EMAIL: adminNotifyEmail
       APP_BASE_URL: 'https://${staticWebApp.outputs.defaultHostName}'
+      REQUIRE_ACCESS_CODE: string(requireAccessCode)
+      GRAPH_TENANT_ID: graphTenantId
+      GRAPH_CLIENT_ID: graphClientId
+      GRAPH_TENANT_DOMAIN: graphTenantDomain
+      GRAPH_CLIENT_SECRET: empty(graphClientSecretName) ? '' : '@Microsoft.KeyVault(VaultName=${keyVault.outputs.name};SecretName=${graphClientSecretName})'
     }
   }
 }

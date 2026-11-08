@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { apply, latestApplication, withdraw } from '../lib/applications.js';
+import { apply, latestApplication, requestNewKey, withdraw } from '../lib/applications.js';
 import { db } from '../lib/db.js';
 import { closeInstructorPortal, keyStatus, openInstructorPortal, portalSessionValid } from '../lib/instructor-key.js';
 import { created, PORTAL_HEADER, route } from '../lib/http.js';
@@ -40,6 +40,7 @@ route('me', 'me', {
     access: 'user',
     handler: async ({ user, req }) => {
       const isInstructor = user.roles.has('instructor');
+      const isAdmin = user.roles.has('admin');
       const details = (await (await db()).query<{ birthday: string | null; phone: string | null }>(
         `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone from users where id = $1`,
         [user.id],
@@ -53,7 +54,10 @@ route('me', 'me', {
         phone: details?.phone ?? null,
         roles: [...user.roles].sort(),
         instructorKey: isInstructor ? await keyStatus(user.id) : { issued: false, lockedUntil: null },
-        instructorPortalOpen: isInstructor && (await portalSessionValid(user.id, req.headers.get(PORTAL_HEADER) ?? undefined)),
+        // Admins open the instructor portal without a key.
+        instructorPortalOpen:
+          isAdmin || (isInstructor && (await portalSessionValid(user.id, req.headers.get(PORTAL_HEADER) ?? undefined))),
+        instructorKeyRequired: !isAdmin,
       };
     },
   },
@@ -124,6 +128,15 @@ route('portal-instructor', 'portal/instructor', {
     handler: async ({ user }) => {
       await closeInstructorPortal(user.id);
     },
+  },
+});
+
+// An instructor who lost or never got their key asks the admin for a new one: a Site Admin
+// message (so it is on record in the admin inbox) and an email to the admin.
+route('me-instructor-key-request', 'me/instructor-key/request', {
+  POST: {
+    access: 'user',
+    handler: async ({ user }) => requestNewKey(user),
   },
 });
 

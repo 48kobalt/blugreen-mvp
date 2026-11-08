@@ -3,6 +3,7 @@ import { db, tx } from './db.js';
 import { sendEmail } from './email.js';
 import { conflict, notFound } from './errors.js';
 import { issueKey } from './instructor-key.js';
+import { send, SITE_ADMIN } from './messages.js';
 import type { CurrentUser } from './users.js';
 
 // Becoming an instructor: the account applies, the admin is emailed, and on approval the
@@ -86,10 +87,11 @@ export async function listApplications(status: string | null) {
 }
 
 /**
- * Emails a new key to the account. Returns the key only when it could not be emailed, so the
- * admin can pass it on another way.
+ * Emails a new key to the account, and returns it so the admin can copy it once and pass it on
+ * another way if the email is slow or lands in junk (QA feedback, 2026-10-19). It is never
+ * stored or shown again.
  */
-async function emailKey(userId: string, key: string): Promise<{ keyEmailed: boolean; instructorKey?: string }> {
+export async function emailKey(userId: string, key: string): Promise<{ keyEmailed: boolean; instructorKey: string }> {
   const u = (
     await (await db()).query<{ email: string | null; display_name: string }>(
       'select email, display_name from users where id = $1',
@@ -113,7 +115,36 @@ async function emailKey(userId: string, key: string): Promise<{ keyEmailed: bool
         link('/') ? `\n${link('/')}` : '',
       ].join('\n'),
     }));
-  return emailed ? { keyEmailed: true } : { keyEmailed: false, instructorKey: key };
+  return { keyEmailed: emailed, instructorKey: key };
+}
+
+/**
+ * An instructor asks for a new key: a message to Site Admin, which the admin inbox shows, and
+ * an email to the admin. At most one request every 10 minutes.
+ */
+export async function requestNewKey(user: CurrentUser): Promise<{ requested: boolean }> {
+  if (!user.roles.has('instructor')) throw conflict('Only instructors have an instructor key');
+  const body = 'Please send me a new instructor key. (Sent from the instructor key screen.)';
+  const pool = await db();
+  const recent = await pool.query(
+    `select 1 from messages where sender_id = $1 and to_site_admin and body = $2 and created_at > now() - interval '10 minutes'`,
+    [user.id, body],
+  );
+  if (recent.rowCount) return { requested: true };
+  await send(user.id, SITE_ADMIN, body);
+  const who = user.displayName || user.email || 'An instructor';
+  await sendEmail({
+    to: await adminRecipients(),
+    subject: `BluGreen: ${who} needs a new instructor key`,
+    text: [
+      `${who}${user.email ? ` (${user.email})` : ''} asked for a new instructor key.`,
+      '',
+      link('/admin/users') ? `Reset it here: ${link('/admin/users')}` : 'Reset it on the admin screen (People & keys).',
+      '',
+      `Environment: ${config().env}`,
+    ].join('\n'),
+  });
+  return { requested: true };
 }
 
 /** Admin: issue or reset an account's key and email it to them. */

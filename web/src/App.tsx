@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
+import AccessCodeForm from './components/AccessCodeForm';
 import Layout from './components/Layout';
+import Logo from './components/Logo';
 import { Button, ErrorNote, Loading } from './components/ui';
+import { ACCESS_CODE_ERRORS, saveAccessCode } from './lib/access-code';
 import { api, ApiError } from './lib/api';
 import { currentAccount, signOut } from './lib/auth';
 import { authConfigured, config } from './lib/config';
@@ -40,9 +43,35 @@ function Boot() {
 
   useEffect(() => {
     setError(undefined);
-    api.get<Me>('me').then(setMe, setError);
+    api.get<Me>('me').then((m) => {
+      // The account exists now; the invite code has done its job.
+      saveAccessCode(null);
+      setMe(m);
+    }, setError);
   }, [attempt]);
 
+  if (error instanceof ApiError && ACCESS_CODE_ERRORS.includes(error.code)) {
+    // Signed in to a brand-new account without a usable invite code.
+    return (
+      <div className="center-screen">
+        <div className="card narrow">
+          <Logo />
+          <h1>Enter your invite code</h1>
+          <p className="muted">BluGreen AI is invitation-only while we test it with friends and family.</p>
+          <AccessCodeForm
+            submitLabel="Finish creating my account"
+            initialError={error.code === 'access_code_invalid' ? error : undefined}
+            onAccepted={() => setAttempt((n) => n + 1)}
+          />
+          {config.devUser ? null : (
+            <Button variant="ghost" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (error) {
     const notReady = error instanceof ApiError && (error.status === 503 || error.status === 502 || error.status === 404);
     return (
