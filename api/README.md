@@ -93,6 +93,17 @@ BluGreen AI's reason to exist: real-time, personalized golf advice from the golf
 - **Push alerts (N2):** the same notifications go to devices that subscribed (`GET push/key`, `POST, DELETE me/push`); on iPhone that needs the site on the Home Screen. Make the VAPID key pair once per environment with `npx web-push generate-vapid-keys`, put the private key in Key Vault as `vapid-private-key` and the public key in `vapidPublicKey`, then run `mvp-deploy`. Without them, in-app notifications still work.
 - **Calendar (C2):** `POST me/calendar-link` makes a private iCalendar link (shown once, a new one replaces the old; `DELETE` turns it off). `GET calendar/{token}.ics` (public, found only by the link) lists the person's lessons with one stable UID per lesson, so changes and cancellations update the same event. Apple Calendar refreshes about every 15 minutes; Google Calendar subscriptions can take hours.
 
+## Recorded lessons
+
+Instructors record a lesson in the app or upload a voice memo (L2, L4); BluGreen AI transcribes it and drafts a summary, the instructor checks it, and sharing it gives the student a lesson note their coach answers from (L3, L5).
+
+- **Upload (L6):** `POST instructor/recordings` (student, title, optional catalogue lesson, file type, size, length up to 60 minutes) returns an id and `blockBytes` (4 MB). The app sends each piece as the body of `PUT …/{id}/blocks/{index}`; `GET …/{id}/blocks` says which arrived, so an interrupted upload resumes; `POST …/{id}/complete { blockCount }` joins them and queues processing. The audio stays private in the `recordings` container.
+- **Processing (L3, L5):** the `process-recording` queue trigger (queue `recordings`) sends the audio to Azure AI Speech fast transcription on the Foundry account (managed identity, Speech User; golf phrase list; speakers separated), then the chat model drafts a summary from the transcript only. Status goes waiting, transcribing, summarizing, then **review**. `POST …/{id}/retry` after a failure.
+- **Review and share (L5):** `PATCH instructor/recordings/{id} { summary?, title? }`; `POST …/{id}/publish` adds a completed lesson (if none was linked) and a lesson note with the summary, and notifies the student. Later corrections update the note.
+- **Catalogue and search (L7, L8, L10):** `GET instructor/recordings?studentId=&q=` newest first; `q` matches student, lesson, a date (YYYY-MM-DD in the instructor's time zone) or any word in the title, transcript or summary. Each has student, date, length, file type and size, upload and processing status.
+- **Remove (L9):** `DELETE instructor/recordings/{id}` deletes the audio, transcript and the student's note at once, so the coach stops answering from it.
+- **Listening (X5):** `GET recordings/{id}/audio`, only for its instructor, and its student once shared.
+
 ## Dev sample data
 
 The plan is in the project's `mvp/dev-sample-data.md`. Instructor Michael Kathie with a four-lesson catalogue; his students Sarah Farrad and Jon Augusta; past, cancelled, requested and upcoming lessons; golf notes; and messages, including Site Admin welcomes. Profiles include birthday, phone (555-555-01xx) and bio.

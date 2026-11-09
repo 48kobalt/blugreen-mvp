@@ -19,6 +19,8 @@ import RecentResponses from './pages/coach/RecentResponses';
 import HelpPage from './pages/HelpPage';
 import NotificationsPage from './pages/NotificationsPage';
 import Catalogue from './pages/instructor/Catalogue';
+import RecordLesson from './pages/instructor/RecordLesson';
+import RecordedLessons, { RecordedLesson } from './pages/instructor/RecordedLessons';
 import InstructorLessons from './pages/instructor/InstructorLessons';
 import InstructorProfilePage from './pages/instructor/InstructorProfilePage';
 import KeyGate from './pages/instructor/KeyGate';
@@ -208,6 +210,9 @@ function AppRoutes() {
           <Route path="students/:studentId" element={<StudentDetail />} />
           <Route path="lessons" element={<InstructorLessons />} />
           <Route path="catalogue" element={<Catalogue />} />
+          <Route path="record" element={<RecordLesson />} />
+          <Route path="recorded" element={<RecordedLessons />} />
+          <Route path="recorded/:id" element={<RecordedLesson />} />
           <Route path="messages" element={<MessagesPage mode="personal" />} />
           <Route path="profile" element={<InstructorProfilePage />} />
         </Route>

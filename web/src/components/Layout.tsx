@@ -29,9 +29,11 @@ const MENU: Record<Portal, Item[]> = {
   instructor: [
     { to: '/instructor', label: 'Coach', icon: 'coach', end: true },
     { to: '/instructor/history', label: 'Recent responses', icon: 'history' },
+    { to: '/instructor/record', label: 'Record new lesson', icon: 'mic' },
+    { to: '/instructor/recorded', label: 'Lesson catalogue', icon: 'note' },
     { to: '/instructor/students', label: 'Student directory', icon: 'people' },
     { to: '/instructor/lessons', label: 'Calendar & lessons', icon: 'calendar' },
-    { to: '/instructor/catalogue', label: 'Lesson catalogue', icon: 'list' },
+    { to: '/instructor/catalogue', label: 'Lessons you offer', icon: 'list' },
     { to: '/instructor/messages', label: 'Messages', icon: 'chat' },
     { to: '/instructor/profile', label: 'Profile', icon: 'id' },
   ],
@@ -274,6 +276,7 @@ export default function Layout() {
 function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     menu: 'M4 7h16M4 12h16M4 17h16',
+    mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     coach: 'M8 21V3M8 4l9 3.5L8 11M4 21h12',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',

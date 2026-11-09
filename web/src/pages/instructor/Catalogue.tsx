@@ -42,6 +42,7 @@ export default function Catalogue() {
                       {fmtDuration(t.durationMinutes)}
                       {t.priceCents != null ? ` · ${fmtPrice(t.priceCents, t.currency)}` : ''}
                     </div>
+                    {t.category ? <span className="chip">{t.category}</span> : null}
                     {t.description ? <p className="muted">{t.description}</p> : null}
                   </div>
                   <div className="row">
@@ -81,10 +82,14 @@ export default function Catalogue() {
   );
 }
 
+/** L1: what a lesson covers. */
+const LESSON_TYPES = ['full swing', 'driving', 'irons', 'short game', 'chipping', 'pitching', 'bunker', 'putting', 'playing lesson', 'fitness'];
+
 function LessonTypeForm({ initial, onDone }: { initial?: LessonType; onDone: (t: LessonType) => void }) {
   const [f, setF] = useState({
     title: initial?.title ?? '',
     description: initial?.description ?? '',
+    category: initial?.category ?? '',
     durationMinutes: String(initial?.durationMinutes ?? 60),
     price: initial?.priceCents != null ? String(initial.priceCents / 100) : '',
   });
@@ -97,6 +102,7 @@ function LessonTypeForm({ initial, onDone }: { initial?: LessonType; onDone: (t:
         const body = {
           title: f.title.trim(),
           description: f.description.trim() || null,
+          category: f.category || null,
           durationMinutes: Number(f.durationMinutes),
           priceCents: f.price === '' ? null : Math.round(Number(f.price) * 100),
         };
@@ -109,7 +115,19 @@ function LessonTypeForm({ initial, onDone }: { initial?: LessonType; onDone: (t:
         );
       }}
     >
-      <Field label="Title">{(id) => <input id={id} required maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>
+      <Field label="Lesson name">{(id) => <input id={id} required maxLength={120} value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field>
+      <Field label="Lesson type">
+        {(id) => (
+          <select id={id} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+            <option value="">Choose…</option>
+            {LESSON_TYPES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
       <div className="grid2">
         <Field label="Length (minutes)">
           {(id) => (
