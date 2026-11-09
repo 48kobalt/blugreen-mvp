@@ -37,7 +37,7 @@ param requireAccessCode = true
 // Graph, as the blugreen-graph-dev app registration, which trusts id-api-blugreen-mvp-dev (no secret).
 param graphTenantId = '6987621f-7bc0-415f-a599-4eaf93fd92d0'
 param graphTenantDomain = 'blugreeniddev.onmicrosoft.com'
-param graphClientId = ''
+param graphClientId = '802de885-70d0-4f50-9414-426c45ac6b83'
 // Dev only: the API keeps the test-login passwords in Key Vault.
 param apiWritesSecrets = true
 
