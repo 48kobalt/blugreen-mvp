@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { db } from '../lib/db.js';
 import { conflict, notFound } from '../lib/errors.js';
 import { created, id, route, type Ctx } from '../lib/http.js';
-import { changeLessonAsInstructor } from '../lib/lessons.js';
+import { addTimeOff, getAvailability, removeTimeOff, setAvailability, weeklyInput } from '../lib/availability.js';
+import { changeLessonAsInstructor, fmtIn } from '../lib/lessons.js';
+import { notify } from '../lib/notifications.js';
 import { insertNote, noteInput } from '../lib/notes.js';
 import { LESSON, LESSON_TYPE, NOTE } from '../lib/shapes.js';
 
@@ -10,7 +12,8 @@ import { LESSON, LESSON_TYPE, NOTE } from '../lib/shapes.js';
 // session opened with the key (POST /api/portal/instructor).
 
 const PROFILE = `
-  select bio, location, specialties, certifications, updated_at as "updatedAt"
+  select bio, location, city, region, specialties, certifications, coalesce(listed, false) as listed,
+         time_zone as "timeZone", updated_at as "updatedAt"
     from instructor_profiles where user_id = $1`;
 
 route('instructor-profile', 'instructor/profile', {
@@ -18,6 +21,7 @@ route('instructor-profile', 'instructor/profile', {
     access: 'instructor',
     handler: async ({ user }) => (await (await db()).query(PROFILE, [user.id])).rows[0] ?? null,
   },
+  // listed: show me in the student catalogue (ST1). city and region: where the course is.
   PUT: {
     access: 'instructor',
     handler: async (ctx) => {
@@ -25,21 +29,58 @@ route('instructor-profile', 'instructor/profile', {
         z.object({
           bio: z.string().trim().max(4000).nullable().optional(),
           location: z.string().trim().max(200).nullable().optional(),
+          city: z.string().trim().max(100).nullable().optional(),
+          region: z.string().trim().max(100).nullable().optional(),
           specialties: z.array(z.string().trim().min(1).max(60)).max(20).optional(),
           certifications: z.string().trim().max(1000).nullable().optional(),
+          listed: z.boolean().optional(),
         }),
       );
       const pool = await db();
       await pool.query(
-        `insert into instructor_profiles (user_id, bio, location, specialties, certifications, updated_at)
-         values ($1, $2, $3, $4, $5, now())
+        `insert into instructor_profiles (user_id, bio, location, city, region, specialties, certifications, listed, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, coalesce($8, false), now())
          on conflict (user_id) do update
-           set bio = excluded.bio, location = excluded.location, specialties = excluded.specialties,
-               certifications = excluded.certifications, updated_at = now()`,
-        [ctx.user.id, p.bio ?? null, p.location ?? null, p.specialties ?? [], p.certifications ?? null],
+           set bio = excluded.bio, location = excluded.location, city = excluded.city, region = excluded.region,
+               specialties = excluded.specialties, certifications = excluded.certifications,
+               listed = coalesce($8, instructor_profiles.listed), updated_at = now()`,
+        [ctx.user.id, p.bio ?? null, p.location ?? null, p.city ?? null, p.region ?? null, p.specialties ?? [], p.certifications ?? null, p.listed ?? null],
       );
       return (await pool.query(PROFILE, [ctx.user.id])).rows[0];
     },
+  },
+});
+
+// ST4: weekly teaching hours, in the instructor's time zone, and time off.
+route('instructor-availability', 'instructor/availability', {
+  GET: {
+    access: 'instructor',
+    handler: async ({ user }) => getAvailability(user.id),
+  },
+  // { timeZone, weekly: [{ weekday 0-6, start "09:00", end "17:00" }] } replaces the week.
+  PUT: {
+    access: 'instructor',
+    handler: async (ctx) => setAvailability(ctx.user.id, await ctx.body(weeklyInput)),
+  },
+});
+
+route('instructor-time-off', 'instructor/time-off', {
+  POST: {
+    access: 'instructor',
+    handler: async (ctx) =>
+      addTimeOff(
+        ctx.user.id,
+        await ctx.body(
+          z.object({ startsAt: z.iso.datetime({ offset: true }), endsAt: z.iso.datetime({ offset: true }), note: z.string().trim().max(200).optional() }),
+        ),
+      ),
+  },
+});
+
+route('instructor-time-off-one', 'instructor/time-off/{id}', {
+  DELETE: {
+    access: 'instructor',
+    handler: async (ctx) => removeTimeOff(ctx.user.id, id(ctx)),
   },
 });
 
@@ -122,7 +163,9 @@ route('instructor-lesson-type', 'instructor/lesson-types/{id}', {
 
 const STUDENT = `
   select u.id, u.display_name as "displayName", u.photo_updated_at as "photoUpdatedAt", u.email, u.phone, l.status, l.requested_at as "requestedAt",
-         l.accepted_at as "acceptedAt",
+         l.accepted_at as "acceptedAt", l.shares_history as "sharesHistory",
+         (select max(x.scheduled_start) from lessons x
+           where x.student_id = u.id and x.instructor_id = l.instructor_id and x.status = 'completed') as "lastLessonAt",
          json_build_object('handicap', p.handicap::float, 'dominantHand', p.dominant_hand,
                            'homeCourse', p.home_course, 'goals', p.goals, 'bio', p.bio) as profile
     from instructor_students l
@@ -172,23 +215,48 @@ route('instructor-student', 'instructor/students/{studentId}', {
       await ctx.body(z.object({ status: z.literal('active') }));
       const studentId = await linkedStudent(ctx, false);
       const pool = await db();
-      await pool.query(
+      const r = await pool.query(
         `update instructor_students set status = 'active', accepted_at = coalesce(accepted_at, now())
-          where instructor_id = $1 and student_id = $2`,
+          where instructor_id = $1 and student_id = $2 and status = 'pending'`,
         [ctx.user.id, studentId],
       );
+      if (r.rowCount) {
+        await notify(studentId, {
+          kind: 'student',
+          title: `${ctx.user.displayName || 'Your instructor'} accepted you as a student`,
+          body: 'Their lesson notes now feed your coach.',
+          link: '/student/instructor',
+        });
+      }
       return (await pool.query(`${STUDENT} and l.student_id = $2`, [ctx.user.id, studentId])).rows[0];
     },
   },
-  // Decline a request or stop teaching a student. Notes and lessons stay with the student.
+  // IN4: decline a request or remove a student, after one confirmation in the app. Access to their
+  // notes and messages ends at once; open lessons are cancelled; the student is told and keeps
+  // their lesson notes.
   DELETE: {
     access: 'instructor',
     handler: async (ctx) => {
       const studentId = await linkedStudent(ctx, false);
-      await (await db()).query('delete from instructor_students where instructor_id = $1 and student_id = $2', [
-        ctx.user.id,
-        studentId,
-      ]);
+      const pool = await db();
+      const was = (
+        await pool.query<{ status: string }>('select status from instructor_students where instructor_id = $1 and student_id = $2', [
+          ctx.user.id,
+          studentId,
+        ])
+      ).rows[0]?.status;
+      await pool.query(
+        `update lessons set status = case when status = 'requested' then 'declined' else 'cancelled' end, updated_at = now()
+          where instructor_id = $1 and student_id = $2 and status in ('requested', 'scheduled')`,
+        [ctx.user.id, studentId],
+      );
+      await pool.query('delete from instructor_students where instructor_id = $1 and student_id = $2', [ctx.user.id, studentId]);
+      await notify(studentId, {
+        kind: 'student',
+        title: was === 'pending' ? `${ctx.user.displayName} can't take you on right now` : `${ctx.user.displayName} is no longer your instructor`,
+        body: was === 'pending' ? 'You can ask another instructor.' : 'Your lesson notes stay with you.',
+        link: '/student/instructor',
+      });
     },
   },
 });
@@ -199,9 +267,15 @@ route('instructor-student-notes', 'instructor/students/{studentId}/notes', {
     handler: async (ctx) => {
       const studentId = await linkedStudent(ctx);
       const lessonId = ctx.query.get('lessonId');
+      // IN5: notes from before this instructor only if the student shares their history.
       const r = await (await db()).query(
-        `${NOTE} where n.student_id = $1 and ($2::uuid is null or n.lesson_id = $2) order by n.created_at desc limit 200`,
-        [studentId, lessonId || null],
+        `${NOTE}
+          join instructor_students l on l.student_id = n.student_id and l.instructor_id = $3
+          where n.student_id = $1 and ($2::uuid is null or n.lesson_id = $2)
+            and (l.shares_history or n.author_id in ($1, $3)
+                 or exists (select 1 from lessons x where x.id = n.lesson_id and x.instructor_id = $3))
+          order by n.created_at desc limit 200`,
+        [studentId, lessonId || null, ctx.user.id],
       );
       return r.rows;
     },
@@ -259,7 +333,15 @@ route('instructor-lessons', 'instructor/lessons', {
          values ($1, $2, $3, 'scheduled', $4, $5) returning id`,
         [b.studentId, ctx.user.id, b.lessonTypeId ?? null, b.scheduledStart, b.location ?? null],
       );
-      return created((await pool.query(`${LESSON} where l.id = $1`, [r.rows[0].id])).rows[0]);
+      const lesson = (await pool.query(`${LESSON} where l.id = $1`, [r.rows[0].id])).rows[0];
+      const tz = (await pool.query<{ tz: string | null }>('select time_zone tz from user_settings where user_id = $1', [b.studentId])).rows[0]?.tz;
+      await notify(b.studentId, {
+        kind: 'lesson',
+        title: `${ctx.user.displayName || 'Your instructor'} scheduled a lesson`,
+        body: `${lesson.lessonType?.title ?? 'Lesson'}, ${fmtIn(b.scheduledStart, tz)}${b.location ? ` at ${b.location}` : ''}`,
+        link: '/student/lessons',
+      });
+      return created(lesson);
     },
   },
 });

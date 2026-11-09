@@ -8,13 +8,16 @@ import { ACCESS_CODE_ERRORS, saveAccessCode } from './lib/access-code';
 import { api, ApiError } from './lib/api';
 import { currentAccount, signOut } from './lib/auth';
 import { authConfigured, config } from './lib/config';
+import { inviteFromPath, savedInvite } from './lib/invite';
 import { lastPortal } from './lib/last-portal';
+import { JoinConfirm, JoinLanding } from './pages/JoinPages';
 import { SessionProvider, useSession } from './lib/session';
 import type { Me, Settings } from './lib/types';
 import AdminPage from './pages/admin/AdminPage';
 import CoachHome from './pages/coach/CoachHome';
 import RecentResponses from './pages/coach/RecentResponses';
 import HelpPage from './pages/HelpPage';
+import NotificationsPage from './pages/NotificationsPage';
 import Catalogue from './pages/instructor/Catalogue';
 import InstructorLessons from './pages/instructor/InstructorLessons';
 import InstructorProfilePage from './pages/instructor/InstructorProfilePage';
@@ -31,9 +34,10 @@ import StudentProfilePage from './pages/student/StudentProfilePage';
 import { birthdayLimits } from './pages/shared/AccountCard';
 
 export default function App() {
+  const invite = inviteFromPath() ?? savedInvite();
   if (!config.devUser) {
     if (!authConfigured) return <Landing misconfigured />;
-    if (!currentAccount()) return <Landing />;
+    if (!currentAccount()) return invite ? <JoinLanding token={invite} /> : <Landing />;
   }
   return <Boot />;
 }
@@ -122,6 +126,12 @@ function Boot() {
       </div>
     );
   }
+  const invite = savedInvite();
+  if (invite) {
+    // Created in the last 10 minutes: they signed up through the invitation, so connect at once.
+    const isNew = Date.now() - new Date(loaded.me.createdAt).getTime() < 10 * 60_000;
+    return <JoinConfirm token={invite} isNew={isNew} onDone={() => setAttempt((n) => n + 1)} />;
+  }
   if (!loaded.me.birthday) {
     return <AgeGate onDone={(err) => (err ? setError(err) : setAttempt((n) => n + 1))} />;
   }
@@ -203,6 +213,7 @@ function AppRoutes() {
         </Route>
         <Route path="settings" element={<SettingsPage />} />
         <Route path="help" element={<HelpPage />} />
+        <Route path="notifications" element={<NotificationsPage />} />
         <Route path="admin" element={<AdminGate />}>
           <Route index element={<AdminPage />} />
           <Route path=":tab" element={<AdminPage />} />

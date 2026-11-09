@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { assertOpenSlot, openSlots } from '../availability.js';
 import { db } from '../db.js';
 import { HttpError, notFound } from '../errors.js';
 import { searchFaq } from '../faq.js';
@@ -175,23 +176,50 @@ const proposeCancel: Tool = {
   },
 };
 
+const listOpenTimes: Tool = {
+  def: fn('list_open_times', "The instructor's open start times (UTC) for one lesson type over the next weeks. A lesson can only be requested at one of these.", {
+    lessonTypeId: str('Lesson type id from list_lesson_types'),
+  }, ['lessonTypeId']),
+  async run(args, s) {
+    const { lessonTypeId } = z.object({ lessonTypeId: z.uuid() }).parse(args);
+    const t = (
+      await (await db()).query<{ instructor_id: string; duration_minutes: number }>(
+        `select t.instructor_id, t.duration_minutes from lesson_types t
+           join instructor_students l on l.instructor_id = t.instructor_id and l.student_id = $2 and l.status = 'active'
+          where t.id = $1 and t.active`,
+        [lessonTypeId, s.userId],
+      )
+    ).rows[0];
+    if (!t) throw notFound('That lesson is not offered by the golfer\'s instructor');
+    const starts = await openSlots(t.instructor_id, t.duration_minutes, new Date(), new Date(Date.now() + 28 * 86_400_000));
+    return starts.length ? starts.slice(0, 60) : { none: 'The instructor has no open times in the next four weeks. Suggest messaging them.' };
+  },
+};
+
 const proposeRequest: Tool = {
-  def: fn('propose_request_lesson', 'Propose requesting a lesson from the golfer\'s instructor (lessonTypeId from list_lesson_types).', {
+  def: fn('propose_request_lesson', 'Propose requesting a lesson from the golfer\'s instructor at one of their open times (lessonTypeId from list_lesson_types, requestedStart from list_open_times). Pick the open time that best fits what the golfer said.', {
     lessonTypeId: str('Lesson type id'),
-    preferredTimes: str('When works for the golfer, in their words'),
+    requestedStart: str('One of the start times list_open_times returned, exactly'),
     note: { type: ['string', 'null'], description: 'Optional note to the instructor' },
-  }, ['lessonTypeId', 'preferredTimes']),
+  }, ['lessonTypeId', 'requestedStart']),
   async run(args, s) {
     const a = z
-      .object({ lessonTypeId: z.uuid(), preferredTimes: z.string().trim().max(500), note: z.string().trim().max(2000).nullable().optional() })
+      .object({ lessonTypeId: z.uuid(), requestedStart: z.iso.datetime({ offset: true }), note: z.string().trim().max(2000).nullable().optional() })
       .parse(args);
-    const t = (await myInstructorCatalogue(s.userId)).find((x: { id: string }) => x.id === a.lessonTypeId) as { title: string } | undefined;
+    const t = (await myInstructorCatalogue(s.userId)).find((x: { id: string }) => x.id === a.lessonTypeId) as
+      | { title: string; durationMinutes: number }
+      | undefined;
     if (!t) throw notFound('That lesson is not offered by the golfer\'s instructor');
+    const instructorId = (
+      await (await db()).query<{ id: string }>(`select instructor_id id from instructor_students where student_id = $1 and status = 'active'`, [s.userId])
+    ).rows[0]?.id;
+    if (!instructorId) throw notFound('The golfer has no current instructor');
+    await assertOpenSlot(instructorId, t.durationMinutes, a.requestedStart);
     return propose(
       s,
       'request_lesson',
-      { lessonTypeId: a.lessonTypeId, preferredTimes: a.preferredTimes, note: a.note ?? undefined },
-      `Request "${t.title}" for ${a.preferredTimes}${a.note ? ` with the note "${a.note}"` : ''}`,
+      { lessonTypeId: a.lessonTypeId, requestedStart: new Date(a.requestedStart).toISOString(), note: a.note ?? undefined },
+      `Request "${t.title}" on ${new Date(a.requestedStart).toISOString().slice(0, 16).replace('T', ' ')} UTC${a.note ? ` with the note "${a.note}"` : ''}`,
     );
   },
 };
@@ -315,7 +343,7 @@ const proposeChangeLesson: Tool = {
 // -------------------------------------------------------------------------------------------
 
 export const TOOLS: Record<Portal, Tool[]> = {
-  student: [searchNotes, listMyLessons, listCatalogue, searchHelp, openSettings, proposeStudentMessage, proposeCancel, proposeRequest, proposeProfile, proposeSettings],
+  student: [searchNotes, listMyLessons, listCatalogue, listOpenTimes, searchHelp, openSettings, proposeStudentMessage, proposeCancel, proposeRequest, proposeProfile, proposeSettings],
   instructor: [listStudents, studentLessons, studentNotes, listInstructorLessons, searchHelp, openSettings, proposeInstructorMessage, proposeChangeLesson, proposeSettings],
 };
 

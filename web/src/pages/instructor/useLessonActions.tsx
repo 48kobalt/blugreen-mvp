@@ -17,11 +17,22 @@ export function useLessonActions(onUpdated: (l: Lesson) => void) {
       onUpdated(await api.patch<Lesson>(`instructor/lessons/${l.id}`, { status }));
     });
 
+  // Schedules at the time the student picked from the instructor's open times (ST4).
+  const accept = (l: Lesson) =>
+    act.run(async () => onUpdated(await api.patch<Lesson>(`instructor/lessons/${l.id}`, { status: 'scheduled' })));
+
   const actions = (l: Lesson) => {
     if (l.status === 'requested')
       return (
         <>
-          <Button onClick={() => setScheduling(l)}>Schedule</Button>
+          {l.requestedStart ? (
+            <Button busy={act.busy} onClick={() => void accept(l)}>
+              Accept requested time
+            </Button>
+          ) : null}
+          <Button variant={l.requestedStart ? 'secondary' : 'primary'} onClick={() => setScheduling(l)}>
+            {l.requestedStart ? 'Suggest another time' : 'Schedule'}
+          </Button>
           <Button variant="ghost" busy={act.busy} onClick={() => void setStatus(l, 'declined', `Decline ${l.student.displayName}'s request?`)}>
             Decline
           </Button>

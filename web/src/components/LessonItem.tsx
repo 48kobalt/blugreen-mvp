@@ -31,7 +31,13 @@ export function LessonItem({ lesson, who, actions }: { lesson: Lesson; who: stri
           {lesson.lessonType?.durationMinutes ? ` · ${fmtDuration(lesson.lessonType.durationMinutes)}` : ''}
         </div>
         <div className="muted">
-          {when ? fmtDateTime(lesson.scheduledStart!) : lesson.preferredTimes ? `Prefers: ${lesson.preferredTimes}` : 'Not scheduled yet'}
+          {when
+            ? fmtDateTime(lesson.scheduledStart!)
+            : lesson.requestedStart
+              ? `Requested for ${fmtDateTime(lesson.requestedStart)}`
+              : lesson.preferredTimes
+                ? `Prefers: ${lesson.preferredTimes}`
+                : 'Not scheduled yet'}
           {lesson.location ? ` · ${lesson.location}` : ''}
         </div>
         {lesson.requestNote ? <p className="lesson-note">“{lesson.requestNote}”</p> : null}

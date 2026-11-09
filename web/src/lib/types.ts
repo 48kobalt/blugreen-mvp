@@ -14,6 +14,7 @@ export interface Me {
   /** False for admins, who open the instructor portal without a key. */
   instructorKeyRequired: boolean;
   photoUpdatedAt: string | null;
+  createdAt: string;
 }
 
 export interface StudentProfile {
@@ -27,8 +28,12 @@ export interface StudentProfile {
 export interface InstructorProfile {
   bio: string | null;
   location: string | null;
+  city: string | null;
+  region: string | null;
   specialties: string[];
   certifications: string | null;
+  listed: boolean;
+  timeZone: string | null;
 }
 
 export interface Person {
@@ -58,6 +63,8 @@ export interface Lesson {
   requestNote: string | null;
   preferredTimes: string | null;
   scheduledStart: string | null;
+  /** The open time the student picked (ST4). */
+  requestedStart: string | null;
   location: string | null;
   createdAt: string;
   updatedAt: string;
@@ -81,12 +88,17 @@ export interface Note {
 export interface InstructorSummary extends Person {
   bio: string | null;
   location: string | null;
+  city: string | null;
+  region: string | null;
   specialties: string[] | null;
   certifications: string | null;
+  listed: boolean;
 }
 
 export interface InstructorDetail extends InstructorSummary {
   lessonTypes: LessonType[];
+  /** The instructor has set weekly hours, so students can pick a time. */
+  sharesAvailability: boolean;
 }
 
 export interface MyInstructor {
@@ -97,6 +109,8 @@ export interface MyInstructor {
 }
 
 export interface StudentLink {
+  lastLessonAt: string | null;
+  sharesHistory: boolean;
   id: string;
   displayName: string;
   photoUpdatedAt: string | null;
@@ -249,4 +263,47 @@ export interface HelpArticle {
   id: string;
   title: string;
   body: string;
+}
+
+export interface AppNotification {
+  id: string;
+  kind: 'message' | 'lesson' | 'summary' | 'invitation' | 'student' | 'platform';
+  title: string;
+  body: string | null;
+  link: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface Availability {
+  timeZone: string | null;
+  weekly: { weekday: number; start: string; end: string }[];
+  timeOff: { id: string; startsAt: string; endsAt: string; note: string | null }[];
+}
+
+export interface Invitation {
+  id: string;
+  token: string;
+  link: string;
+  method: 'qr' | 'link' | 'email' | 'sms' | 'contacts';
+  email: string | null;
+  phone: string | null;
+  note: string | null;
+  createdAt: string;
+  expiresAt: string;
+  sentAt: string | null;
+  acceptedAt: string | null;
+  acceptedBy: Person | null;
+  status: 'pending' | 'accepted' | 'cancelled' | 'expired';
+}
+
+export interface Transfer {
+  id: string;
+  status: 'pending' | 'completed' | 'declined' | 'cancelled';
+  createdAt: string;
+  studentAcceptedAt: string | null;
+  instructorAcceptedAt: string | null;
+  student: Person;
+  from: Person | null;
+  to: Person;
 }

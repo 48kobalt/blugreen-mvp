@@ -4,7 +4,7 @@
 // account (A5): instructor.former is then true and id is null.
 export const LESSON = `
   select l.id, l.status, l.request_note as "requestNote", l.preferred_times as "preferredTimes",
-         l.scheduled_start as "scheduledStart", l.location, l.created_at as "createdAt", l.updated_at as "updatedAt",
+         l.scheduled_start as "scheduledStart", l.requested_start as "requestedStart", l.location, l.created_at as "createdAt", l.updated_at as "updatedAt",
          json_build_object('id', s.id, 'displayName', s.display_name) as student,
          json_build_object('id', i.id, 'displayName', coalesce(i.display_name, l.former_instructor, 'Former instructor'),
                            'former', i.id is null) as instructor,

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Button, ErrorNote, Field } from '../../components/ui';
 import { api } from '../../lib/api';
-import { fromLocalInput, toLocalInput } from '../../lib/format';
+import { fmtDateTime, fromLocalInput, toLocalInput } from '../../lib/format';
 import { useAction } from '../../lib/hooks';
 import type { Lesson, LessonType, StudentLink } from '../../lib/types';
 
@@ -15,7 +15,7 @@ function tomorrowNine(): string {
 
 /** Schedules a requested lesson, or reschedules a scheduled one. */
 export function ScheduleForm({ lesson, onDone }: { lesson: Lesson; onDone: (l: Lesson) => void }) {
-  const [when, setWhen] = useState(toLocalInput(lesson.scheduledStart ?? tomorrowNine()));
+  const [when, setWhen] = useState(toLocalInput(lesson.scheduledStart ?? lesson.requestedStart ?? tomorrowNine()));
   const [location, setLocation] = useState(lesson.location ?? '');
   const act = useAction();
   return (
@@ -36,7 +36,11 @@ export function ScheduleForm({ lesson, onDone }: { lesson: Lesson; onDone: (l: L
     >
       <p>
         <strong>{lesson.lessonType?.title ?? 'Lesson'}</strong> with {lesson.student.displayName}
-        {lesson.preferredTimes ? <span className="muted block">Prefers: {lesson.preferredTimes}</span> : null}
+        {lesson.requestedStart && lesson.status === 'requested' ? (
+          <span className="muted block">Asked for {fmtDateTime(lesson.requestedStart)}</span>
+        ) : lesson.preferredTimes ? (
+          <span className="muted block">Prefers: {lesson.preferredTimes}</span>
+        ) : null}
       </p>
       <Field label="Date and time">{(id) => <input id={id} type="datetime-local" required value={when} onChange={(e) => setWhen(e.target.value)} />}</Field>
       <Field label="Where">{(id) => <input id={id} maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lacoma Golf Course" />}</Field>

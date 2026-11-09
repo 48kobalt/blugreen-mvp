@@ -1,5 +1,6 @@
 import { db } from './db.js';
 import { HttpError, notFound } from './errors.js';
+import { messagesLink, notify } from './notifications.js';
 
 // Direct messages. A person sees what they sent as themselves and what was sent to them.
 // "Site Admin" is a shared inbox: admins send from it and read what people write to it, and
@@ -125,6 +126,13 @@ export async function send(senderId: string, to: Partner, body: string) {
       `insert into messages (sender_id, to_site_admin, body) values ($1, true, $2) returning id`,
       [senderId, body],
     );
+    const admins = await pool.query<{ user_id: string }>(`select user_id from user_roles where role = 'admin'`);
+    await notify(admins.rows.map((a) => a.user_id), {
+      kind: 'message',
+      title: `Site Admin inbox: ${await nameOf(senderId)}`,
+      body: body.slice(0, 140),
+      link: `/admin/inbox?with=${senderId}`,
+    });
     return messageById(senderId, r.rows[0].id);
   }
   const linked = await pool.query(
@@ -138,7 +146,18 @@ export async function send(senderId: string, to: Partner, body: string) {
     `insert into messages (sender_id, recipient_id, body) values ($1, $2, $3) returning id`,
     [senderId, to, body],
   );
+  await notify(to, {
+    kind: 'message',
+    title: `New message from ${await nameOf(senderId)}`,
+    body: body.slice(0, 140),
+    link: await messagesLink(to, senderId),
+  });
   return messageById(senderId, r.rows[0].id);
+}
+
+async function nameOf(userId: string): Promise<string> {
+  const r = await (await db()).query<{ n: string }>('select display_name n from users where id = $1', [userId]);
+  return r.rows[0]?.n || 'someone';
 }
 
 /** An admin sends the same message as Site Admin to each recipient. */
@@ -152,5 +171,6 @@ export async function sendAsSiteAdmin(adminId: string, recipients: string[], bod
      select $1, id, true, $3 from unnest($2::uuid[]) as id`,
     [adminId, unique, body],
   );
+  await notify(unique, { kind: 'message', title: 'Message from Site Admin', body: body.slice(0, 140), link: '/student/messages?with=site-admin' });
   return { sent: r.rowCount ?? 0 };
 }

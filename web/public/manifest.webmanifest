@@ -1,0 +1,13 @@
+{
+  "name": "BluGreen AI",
+  "short_name": "BluGreen",
+  "description": "Your personal golf coach: real-time advice from your own lessons.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F7F9FA",
+  "theme_color": "#0B5C8A",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
