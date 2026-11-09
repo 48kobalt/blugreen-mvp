@@ -8,6 +8,9 @@ function list(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+/** true/false app settings. Bicep writes string(true) as "True", so case does not matter. */
+const flag = (v: string | undefined) => v?.trim().toLowerCase() === 'true';
+
 export function config() {
   const env = process.env.BLUGREEN_ENV ?? 'local';
   return {
@@ -20,7 +23,7 @@ export function config() {
       host: process.env.POSTGRES_HOST,
       database: process.env.POSTGRES_DATABASE ?? 'blugreen',
       user: process.env.POSTGRES_USER,
-      autoMigrate: process.env.DB_AUTO_MIGRATE !== 'false',
+      autoMigrate: process.env.DB_AUTO_MIGRATE?.toLowerCase() !== 'false',
     },
     auth: {
       // The External ID authority, https://<subdomain>.ciamlogin.com/<tenant id>.
@@ -46,7 +49,7 @@ export function config() {
     seedEmailTemplate: process.env.SEED_EMAIL_TEMPLATE || '{name}@seed.blugreengolf.com',
     // A new account needs an invite code from the admin (on everywhere except local by default).
     requireAccessCode: process.env.REQUIRE_ACCESS_CODE
-      ? process.env.REQUIRE_ACCESS_CODE === 'true'
+      ? flag(process.env.REQUIRE_ACCESS_CODE)
       : env !== 'local',
     // The External ID tenant's Microsoft Graph, for admin account management and Dev test logins.
     graph: {
