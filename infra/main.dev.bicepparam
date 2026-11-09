@@ -43,7 +43,7 @@ param apiWritesSecrets = true
 
 // Web push (N2): the public half of the VAPID key pair; the private half is the Key Vault secret
 // vapid-private-key. Empty until the keys are made (api/README.md > Notifications).
-param vapidPublicKey = ''
+param vapidPublicKey = 'BIONmW8SiR2DKFbpoYPgPKByTjdXz54XL4wD76FEP18rJnVXEubWGMk292f10A0kIC3XoWC2WVfleg6QYNft6Ds'
 
 param staticWebAppSku = 'Standard'
 param functionAlwaysReady = []
