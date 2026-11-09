@@ -49,6 +49,8 @@ export interface LessonType {
   id: string;
   title: string;
   description: string | null;
+  /** L1: what it covers, e.g. putting. */
+  category?: string | null;
   durationMinutes: number;
   priceCents: number | null;
   currency: string;
@@ -306,4 +308,24 @@ export interface Transfer {
   student: Person;
   from: Person | null;
   to: Person;
+}
+
+/** A recorded or uploaded lesson (L1-L10). */
+export interface Recording {
+  id: string;
+  title: string;
+  source: 'recorded' | 'uploaded';
+  recordedAt: string;
+  contentType: string;
+  sizeBytes: number;
+  durationSeconds: number | null;
+  uploadStatus: 'uploading' | 'uploaded' | 'failed';
+  processingStatus: 'waiting' | 'transcribing' | 'summarizing' | 'review' | 'published' | 'failed';
+  processingError: string | null;
+  publishedAt: string | null;
+  lessonId: string | null;
+  student: Person;
+  lessonType: { id: string; title: string; category: string | null } | null;
+  transcript?: string | null;
+  summary?: string | null;
 }

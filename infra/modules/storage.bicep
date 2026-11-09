@@ -75,6 +75,17 @@ resource containers 'Microsoft.Storage/storageAccounts/blobServices/containers@2
   }
 ]
 
+// Lesson recordings waiting to be transcribed and summarized (the API's process-recording trigger).
+resource queueService 'Microsoft.Storage/storageAccounts/queueServices@2025-08-01' = {
+  parent: storage
+  name: 'default'
+}
+
+resource recordingsQueue 'Microsoft.Storage/storageAccounts/queueServices/queues@2025-08-01' = {
+  parent: queueService
+  name: 'recordings'
+}
+
 resource apiRoleAssignments 'Microsoft.Authorization/roleAssignments@2022-04-01' = [
   for role in apiRoles: if (!empty(apiPrincipalId)) {
     name: guid(storage.id, apiPrincipalId, role)

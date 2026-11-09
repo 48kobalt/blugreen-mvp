@@ -28,6 +28,6 @@ export const NOTE = `
     left join users a on a.id = n.author_id`;
 
 export const LESSON_TYPE = `
-  select id, title, description, duration_minutes as "durationMinutes", price_cents as "priceCents", currency,
+  select id, title, description, category, duration_minutes as "durationMinutes", price_cents as "priceCents", currency,
          active, created_at as "createdAt", updated_at as "updatedAt"
     from lesson_types`;

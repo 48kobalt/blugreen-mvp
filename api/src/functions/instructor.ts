@@ -87,6 +87,8 @@ route('instructor-time-off-one', 'instructor/time-off/{id}', {
 const lessonType = z.object({
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2000).nullable().optional(),
+  // L1: the lesson type, e.g. full swing or putting.
+  category: z.string().trim().max(60).nullable().optional(),
   durationMinutes: z.number().int().min(5).max(600),
   priceCents: z.number().int().min(0).max(10_000_000).nullable().optional(),
   currency: z.string().regex(/^[A-Z]{3}$/).default('USD'),
@@ -105,9 +107,9 @@ route('instructor-lesson-types', 'instructor/lesson-types', {
       const t = await ctx.body(lessonType);
       const pool = await db();
       const r = await pool.query<{ id: string }>(
-        `insert into lesson_types (instructor_id, title, description, duration_minutes, price_cents, currency, active)
-         values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-        [ctx.user.id, t.title, t.description ?? null, t.durationMinutes, t.priceCents ?? null, t.currency, t.active],
+        `insert into lesson_types (instructor_id, title, description, duration_minutes, price_cents, currency, active, category)
+         values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
+        [ctx.user.id, t.title, t.description ?? null, t.durationMinutes, t.priceCents ?? null, t.currency, t.active, t.category ?? null],
       );
       return created((await pool.query(`${LESSON_TYPE} where id = $1`, [r.rows[0].id])).rows[0]);
     },
@@ -129,6 +131,7 @@ route('instructor-lesson-type', 'instructor/lesson-types/{id}', {
                 price_cents = case when $7::boolean then $8 else price_cents end,
                 currency = coalesce($9, currency),
                 active = coalesce($10, active),
+                category = case when $11::boolean then $12 else category end,
                 updated_at = now()
           where id = $1 and instructor_id = $2`,
         [
@@ -142,6 +145,8 @@ route('instructor-lesson-type', 'instructor/lesson-types/{id}', {
           t.priceCents ?? null,
           t.currency ?? null,
           t.active ?? null,
+          t.category !== undefined,
+          t.category ?? null,
         ],
       );
       if (!r.rowCount) throw notFound();

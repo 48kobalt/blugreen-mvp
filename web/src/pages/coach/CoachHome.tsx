@@ -289,14 +289,20 @@ function StudentShortcuts() {
 function InstructorShortcuts() {
   return (
     <div className="shortcuts">
+      <Link className="chip-link primary" to="/instructor/record">
+        Record new lesson
+      </Link>
+      <Link className="chip-link" to="/instructor/record?upload=1">
+        Upload
+      </Link>
+      <Link className="chip-link" to="/instructor/recorded">
+        Lesson catalogue
+      </Link>
       <Link className="chip-link" to="/instructor/students">
         Student directory
       </Link>
       <Link className="chip-link" to="/instructor/lessons">
         Calendar &amp; lessons
-      </Link>
-      <Link className="chip-link" to="/instructor/catalogue">
-        Lesson catalogue
       </Link>
     </div>
   );
