@@ -104,6 +104,9 @@ param apiWritesSecrets bool = false
 ])
 param staticWebAppSku string = 'Standard'
 
+@description('Custom domain for the web app (its CNAME must already point at the site). Links in emails use it. Empty for none.')
+param customDomain string = ''
+
 @description('Link the Function App to the Static Web App as its /api backend (needs Standard).')
 param linkApiToStaticWebApp bool = true
 
@@ -379,6 +382,7 @@ module staticWebApp 'modules/static-web-app.bicep' = {
     location: location
     tags: tags
     skuName: staticWebAppSku
+    customDomain: customDomain
   }
 }
 
@@ -391,9 +395,7 @@ module signalR 'modules/signalr.bicep' = {
     tags: tags
     skuName: signalRSku
     capacity: signalRCapacity
-    allowedOrigins: [
-      'https://${staticWebApp.outputs.defaultHostName}'
-    ]
+    allowedOrigins: union(['https://${staticWebApp.outputs.defaultHostName}'], ['https://${staticWebApp.outputs.publicHostName}'])
     apiPrincipalId: apiPrincipalId
   }
 }
@@ -438,7 +440,7 @@ module functionApp 'modules/function-app.bicep' = {
       ADMIN_EXTERNAL_IDS: adminExternalIds
       SEED_EMAIL_TEMPLATE: seedEmailTemplate
       ADMIN_NOTIFY_EMAIL: adminNotifyEmail
-      APP_BASE_URL: 'https://${staticWebApp.outputs.defaultHostName}'
+      APP_BASE_URL: 'https://${staticWebApp.outputs.publicHostName}'
       REQUIRE_ACCESS_CODE: string(requireAccessCode)
       GRAPH_TENANT_ID: graphTenantId
       GRAPH_CLIENT_ID: graphClientId
