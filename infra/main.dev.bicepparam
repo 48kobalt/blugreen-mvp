@@ -46,6 +46,9 @@ param apiWritesSecrets = true
 param vapidPublicKey = 'BIONmW8SiR2DKFbpoYPgPKByTjdXz54XL4wD76FEP18rJnVXEubWGMk292f10A0kIC3XoWC2WVfleg6QYNft6Ds'
 
 param staticWebAppSku = 'Standard'
+// blugreengolf.com DNS is in Cloudflare: dev CNAME to the site's default host name, DNS only
+// (grey cloud), so Azure can validate it and issue the certificate.
+param customDomain = 'dev.blugreengolf.com'
 param functionAlwaysReady = []
 param functionMaximumInstanceCount = 40
 param postgresSkuName = 'Standard_B1ms'
