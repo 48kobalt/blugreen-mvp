@@ -85,6 +85,12 @@ param graphTenantDomain string = ''
 @description('Fallback only: the Key Vault secret holding a client secret for graphClientId, if it cannot trust the API identity. Empty (preferred) uses the API identity, with no secret.')
 param graphClientSecretName string = ''
 
+@description('Web push (N2): the VAPID public key browsers subscribe with. Empty turns push alerts off; in-app notifications still work.')
+param vapidPublicKey string = ''
+
+@description('Web push (N2): the Key Vault secret holding the VAPID private key.')
+param vapidPrivateKeySecretName string = 'vapid-private-key'
+
 @description('Let the API identity write Key Vault secrets, for the Dev sample people\'s test-login passwords. Dev only.')
 param apiWritesSecrets bool = false
 
@@ -437,6 +443,9 @@ module functionApp 'modules/function-app.bicep' = {
       GRAPH_TENANT_ID: graphTenantId
       GRAPH_CLIENT_ID: graphClientId
       GRAPH_TENANT_DOMAIN: graphTenantDomain
+      VAPID_PUBLIC_KEY: vapidPublicKey
+      VAPID_PRIVATE_KEY: empty(vapidPublicKey) ? '' : '@Microsoft.KeyVault(VaultName=${keyVault.outputs.name};SecretName=${vapidPrivateKeySecretName})'
+      VAPID_SUBJECT: 'mailto:${empty(adminNotifyEmail) ? 'support@blugreengolf.com' : split(adminNotifyEmail, ',')[0]}'
       GRAPH_CLIENT_SECRET: empty(graphClientSecretName) ? '' : '@Microsoft.KeyVault(VaultName=${keyVault.outputs.name};SecretName=${graphClientSecretName})'
     }
   }

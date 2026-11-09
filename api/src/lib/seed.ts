@@ -32,7 +32,9 @@ const MICHAEL = {
   phone: '555-555-0101',
   bio: 'PGA teaching professional, 20 years coaching adult beginners and returning golfers. Likes simple feels over swing theory.',
   location: 'Lacoma Golf Course',
-  specialties: ['full swing', 'short game', 'beginners'],
+  specialties: ['irons', 'chipping', 'putting', 'short game', 'beginners'],
+  city: 'East Dubuque',
+  region: 'IL',
   certifications: 'PGA Class A',
 };
 
@@ -181,9 +183,17 @@ export async function seed(
     await c.query(`insert into student_profiles (user_id) values ($1)`, [michael]);
     const michaelKey = await issueKey(michael, opts.actorId ?? null, c);
     await c.query(
-      `update instructor_profiles set bio = $2, location = $3, specialties = $4, certifications = $5 where user_id = $1`,
-      [michael, MICHAEL.bio, MICHAEL.location, MICHAEL.specialties, MICHAEL.certifications],
+      `update instructor_profiles set bio = $2, location = $3, specialties = $4, certifications = $5, city = $6, region = $7,
+              listed = true, time_zone = 'America/Chicago' where user_id = $1`,
+      [michael, MICHAEL.bio, MICHAEL.location, MICHAEL.specialties, MICHAEL.certifications, MICHAEL.city, MICHAEL.region],
     );
+    // Teaches Tuesday to Saturday, 8 am to 5 pm Central, so students can book open times (ST4).
+    for (const weekday of [2, 3, 4, 5, 6]) {
+      await c.query(
+        'insert into instructor_availability (instructor_id, weekday, start_minute, end_minute) values ($1, $2, 480, 1020)',
+        [michael, weekday],
+      );
+    }
     const lessonTypes: string[] = [];
     for (const l of CATALOGUE) {
       const t = await c.query<{ id: string }>(

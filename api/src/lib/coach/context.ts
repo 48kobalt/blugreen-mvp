@@ -24,12 +24,15 @@ interface NoteRow {
   date: Date;
   author: string | null;
   own: boolean;
+  author_id: string | null;
+  lesson_instructor: string | null;
 }
 
 const NOTE_SELECT = `
   select n.id, n.body, n.lesson_id, coalesce(t.title, l.former_lesson_title) as lesson_title,
          coalesce(l.scheduled_start, n.created_at) as date,
-         coalesce(a.display_name, n.former_author) as author, n.author_id = n.student_id as own
+         coalesce(a.display_name, n.former_author) as author, n.author_id = n.student_id as own,
+         n.author_id, l.instructor_id as lesson_instructor
     from golf_notes n
     left join lessons l on l.id = n.lesson_id
     left join lesson_types t on t.id = l.lesson_type_id
@@ -185,9 +188,22 @@ export async function studentLessonsForInstructor(instructorId: string, studentI
   return r.rows;
 }
 
+/**
+ * A current student's notes for their instructor. Notes from earlier instructors only when the
+ * student agreed to share their history (IN5).
+ */
 export async function studentNotesForInstructor(instructorId: string, studentId: string, query: string) {
   await assertMyStudent(instructorId, studentId);
-  return findNotes(studentId, query, 8);
+  const shares = (
+    await (await db()).query<{ s: boolean }>('select shares_history s from instructor_students where instructor_id = $1 and student_id = $2', [
+      instructorId,
+      studentId,
+    ])
+  ).rows[0]?.s;
+  const notes = await findNotes(studentId, query, 12);
+  return notes
+    .filter((n) => shares || n.own || n.author_id === instructorId || n.lesson_instructor === instructorId)
+    .slice(0, 8);
 }
 
 export async function instructorLessons(instructorId: string) {

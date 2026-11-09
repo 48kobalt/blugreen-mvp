@@ -41,6 +41,10 @@ param graphClientId = '802de885-70d0-4f50-9414-426c45ac6b83'
 // Dev only: the API keeps the test-login passwords in Key Vault.
 param apiWritesSecrets = true
 
+// Web push (N2): the public half of the VAPID key pair; the private half is the Key Vault secret
+// vapid-private-key. Empty until the keys are made (api/README.md > Notifications).
+param vapidPublicKey = ''
+
 param staticWebAppSku = 'Standard'
 param functionAlwaysReady = []
 param functionMaximumInstanceCount = 40

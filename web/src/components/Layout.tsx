@@ -7,6 +7,7 @@ import { usePoll } from '../lib/hooks';
 import { lastPortal, rememberPortal, type Portal } from '../lib/last-portal';
 import { useSession } from '../lib/session';
 import type { Conversation } from '../lib/types';
+import { NOTIFICATIONS_CHANGED } from '../pages/NotificationsPage';
 import Logo from './Logo';
 import { Avatar } from './ui';
 
@@ -76,6 +77,21 @@ export default function Layout() {
   }, []);
   useEffect(loadUnread, [loadUnread, location.pathname]);
   usePoll(loadUnread, 60_000);
+
+  // N1: new notifications show within a minute (polled every 30 seconds while the page is open).
+  const [notices, setNotices] = useState(0);
+  const loadNotices = useCallback(() => {
+    api
+      .get<{ unread: number }>('me/notifications')
+      .then((n) => setNotices(n.unread))
+      .catch(() => {});
+  }, []);
+  useEffect(loadNotices, [loadNotices, location.pathname]);
+  usePoll(loadNotices, 30_000);
+  useEffect(() => {
+    window.addEventListener(NOTIFICATIONS_CHANGED, loadNotices);
+    return () => window.removeEventListener(NOTIFICATIONS_CHANGED, loadNotices);
+  }, [loadNotices]);
   useEffect(() => {
     window.addEventListener(MESSAGES_CHANGED, loadUnread);
     return () => window.removeEventListener(MESSAGES_CHANGED, loadUnread);
@@ -145,6 +161,10 @@ export default function Layout() {
             </NavLink>
           ))}
         </nav>
+        <Link to="/notifications" className="bell" aria-label={notices ? `Notifications, ${notices} new` : 'Notifications'}>
+          <Icon name="bell" />
+          {notices ? <span className="count">{notices > 99 ? '99+' : notices}</span> : null}
+        </Link>
         <Link to={which === 'instructor' ? '/instructor/profile' : '/student/profile'} className="topbar-avatar" aria-label="Your profile">
           <Avatar name={me.displayName || me.email || '?'} size={34} userId={me.id} photo={me.photoUpdatedAt} />
         </Link>
@@ -174,6 +194,13 @@ export default function Layout() {
           ))}
         </ul>
         <ul className="drawer-more">
+          <li>
+            <NavLink to="/notifications">
+              <Icon name="bell" />
+              <span>Notifications</span>
+              {notices ? <span className="count">{notices}</span> : null}
+            </NavLink>
+          </li>
           <li>
             <NavLink to="/settings">
               <Icon name="gear" />
@@ -247,6 +274,7 @@ export default function Layout() {
 function Icon({ name }: { name: string }) {
   const paths: Record<string, string> = {
     menu: 'M4 7h16M4 12h16M4 17h16',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
     coach: 'M8 21V3M8 4l9 3.5L8 11M4 21h12',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
     calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',

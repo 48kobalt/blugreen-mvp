@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Card, ErrorNote, Field, Notice, PageHeader } from '../components/ui';
+import { CalendarCard, PushCard } from './AlertsAndCalendar';
 import SecurityCard from './SecurityCard';
 import { config } from '../lib/config';
 import { fmtDateTime, zoneLabel } from '../lib/format';
@@ -93,6 +94,8 @@ export default function SettingsPage() {
         </div>
       </Card>
 
+      <PushCard />
+      <CalendarCard />
       <SecurityCard />
 
       <Card title="Help and contact">

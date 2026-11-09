@@ -54,6 +54,8 @@ type Endpoints = Partial<Record<Method, Endpoint>>;
 export const PORTAL_HEADER = 'x-portal-session';
 /** The invite code a brand-new account signs up with. */
 export const ACCESS_CODE_HEADER = 'x-access-code';
+/** An instructor's invitation token, which also lets a new account sign up (IN1). */
+export const INVITE_HEADER = 'x-invite-token';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A route parameter that must be a UUID; anything else is a 404. */
@@ -87,6 +89,7 @@ async function authorize(access: Access, req: HttpRequest): Promise<CurrentUser 
   if (access === 'public') return undefined;
   const user = await ensureUser(await authenticate(req.headers), {
     accessCode: req.headers.get(ACCESS_CODE_HEADER) ?? undefined,
+    inviteToken: req.headers.get(INVITE_HEADER) ?? undefined,
   });
   if (user.blockedReason === 'under_18') {
     throw new HttpError(403, 'account_blocked', 'BluGreen AI is for adults 18 and over.');
