@@ -69,10 +69,22 @@ export default function CoachHome({ portal }: { portal: Portal }) {
     setBusy(true);
     setError(undefined);
     setFailed(undefined);
+    const known = new Set(messages.map((m) => m.id));
     try {
-      const r = await api.post<{ question: CoachMessage; answer: CoachMessage }>('coach/ask', { question: q, portal, general });
+      // REL-01: the API gives up at about 35 s; wait a little longer than that, never forever.
+      const r = await api.post<{ question: CoachMessage; answer: CoachMessage }>('coach/ask', { question: q, portal, general }, { timeoutMs: 42_000 });
       setMessages((m) => [...m, r.question, r.answer]);
     } catch (err) {
+      // A gateway timeout or dropped connection can hide an answer the server did save. Look
+      // before offering "Try again", so the question isn't asked (and counted) twice.
+      if (err instanceof ApiError && (err.status === 0 || (err.status >= 500 && err.code === 'http_error'))) {
+        const arrived = await api.get<CoachMessage[]>(`coach/history?portal=${portal}&limit=40`).catch(() => undefined);
+        const fresh = arrived?.filter((m) => !known.has(m.id)) ?? [];
+        if (fresh.some((m) => m.role === 'coach')) {
+          setMessages([...arrived!].reverse());
+          return;
+        }
+      }
       setError(err);
       setFailed({ question: q, general });
     } finally {
@@ -82,6 +94,8 @@ export default function CoachHome({ portal }: { portal: Portal }) {
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
+    // REL-02: Enter while the coach is busy keeps the question in the box.
+    if (busy) return;
     const q = input;
     setInput('');
     void send(q);

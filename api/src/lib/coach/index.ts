@@ -122,6 +122,44 @@ async function countQuestion(userId: string): Promise<void> {
   }
 }
 
+/** A question that got no answer doesn't count toward the daily limit. */
+async function uncountQuestion(userId: string): Promise<void> {
+  await (await db()).query(
+    'update coach_usage set questions = greatest(questions - 1, 0) where user_id = $1 and day = current_date',
+    [userId],
+  );
+}
+
+/**
+ * REL-01: the whole question (every model round) must finish well inside Static Web Apps' 45 s
+ * limit on /api calls, so the golfer gets a clear answer or error instead of a gateway timeout.
+ */
+let budgetMs = 35_000;
+export function setCoachBudgetForTests(ms: number | undefined): void {
+  budgetMs = ms ?? 35_000;
+}
+
+class OutOfTime extends Error {}
+
+/** The model's turn, or OutOfTime when the budget ends first (even if the model ignores the signal). */
+function withinBudget<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new OutOfTime());
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new OutOfTime());
+    signal.addEventListener('abort', stop, { once: true });
+    work.then(
+      (v) => {
+        signal.removeEventListener('abort', stop);
+        resolve(v);
+      },
+      (e) => {
+        signal.removeEventListener('abort', stop);
+        reject(signal.aborted ? new OutOfTime() : e);
+      },
+    );
+  });
+}
+
 async function saveMessage(
   userId: string,
   portal: Portal,
@@ -197,9 +235,11 @@ export async function ask(a: Ask): Promise<{ question: CoachMessage; answer: Coa
   const messages: ChatMessage[] = [{ role: 'system', content: system }, ...history, { role: 'user', content: a.question }];
   const tools = a.general ? [] : TOOLS[a.portal].map((t) => t.def);
   let raw = '';
+  const budget = new AbortController();
+  const timer = setTimeout(() => budget.abort(), budgetMs);
   try {
     for (let round = 0; round < 6; round++) {
-      const turn = await model().complete({ messages, tools, answerSchema: ANSWER_SCHEMA });
+      const turn = await withinBudget(model().complete({ messages, tools, answerSchema: ANSWER_SCHEMA, signal: budget.signal }), budget.signal);
       if (!turn.toolCalls) {
         raw = turn.content;
         break;
@@ -210,12 +250,19 @@ export async function ask(a: Ask): Promise<{ question: CoachMessage; answer: Coa
       }
     }
   } catch (err) {
-    // No answer, so no question either: the person can simply ask again.
+    // No answer, so no question either, and it doesn't count: the person can simply ask again.
     await (await db()).query('delete from coach_messages where id = $1', [questionId]);
+    await uncountQuestion(a.userId);
+    if (err instanceof OutOfTime) {
+      console.error(`Coach ran out of time (${budgetMs} ms)`);
+      throw new HttpError(504, 'coach_timeout', 'The coach took too long to answer. Try again, or ask a shorter question.');
+    }
     if (err instanceof HttpError) throw err;
     // Shows in Application Insights as an assistant error (X7).
     console.error('Coach model call failed', err);
     throw new HttpError(502, 'coach_unavailable', 'The coach is not answering right now. Try again in a moment.');
+  } finally {
+    clearTimeout(timer);
   }
 
   const parsed = parseAnswer(raw);

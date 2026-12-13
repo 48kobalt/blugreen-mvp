@@ -26,6 +26,8 @@ export interface ModelRequest {
   tools: ToolDef[];
   /** JSON schema the final answer must follow. */
   answerSchema: Record<string, unknown>;
+  /** Aborted when the question's time budget runs out (REL-01). */
+  signal?: AbortSignal;
 }
 
 /** Either the model wants tools run, or it has answered (JSON text matching answerSchema). */
@@ -48,13 +50,18 @@ function azure(): AzureOpenAI {
     endpoint,
     azureADTokenProvider: getBearerTokenProvider(credential, 'https://cognitiveservices.azure.com/.default'),
     apiVersion: '2024-10-21',
+    // REL-01: the SDK defaults (10 minutes, 2 retries) far exceed Static Web Apps' 45 s limit on
+    // /api calls. ask() also passes an abort signal for its whole budget.
+    timeout: 25_000,
+    maxRetries: 1,
   });
   return client;
 }
 
 const azureModel: ChatModel = {
-  async complete({ messages, tools, answerSchema }) {
-    const r = await azure().chat.completions.create({
+  async complete({ messages, tools, answerSchema, signal }) {
+    const r = await azure().chat.completions.create(
+      {
       model: process.env.CHAT_DEPLOYMENT!,
       // The SDK's message and tool types match these shapes.
       messages: messages as never,
@@ -64,7 +71,9 @@ const azureModel: ChatModel = {
       response_format: { type: 'json_schema', json_schema: { name: 'coach_answer', strict: true, schema: answerSchema } },
       temperature: 0.2,
       max_tokens: 700,
-    });
+      },
+      { signal },
+    );
     const m = r.choices[0]?.message;
     if (m?.tool_calls?.length) return { toolCalls: m.tool_calls as ToolCall[] };
     return { content: m?.content ?? '' };
