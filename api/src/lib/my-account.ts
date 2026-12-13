@@ -76,22 +76,47 @@ export async function getPhoto(viewer: CurrentUser, userId: string) {
 
 const sha = (s: string) => createHash('sha256').update(s).digest();
 
-/** Sends a code to the new address. The change happens when the code comes back. */
+const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
+
+/**
+ * Sends one code to the new address and another to the current address (SEC-02: ASVS V7.5.1).
+ * The change happens only when both codes come back, so a stolen access token alone cannot move
+ * the sign-in to an address someone else controls. Someone who lost their old mailbox asks an
+ * admin, who can change it from Admin > People.
+ */
 export async function startEmailChange(user: CurrentUser, newEmail: string) {
   const email = newEmail.trim().toLowerCase();
   if (email === user.email) throw new HttpError(400, 'invalid_request', 'That is already your email');
   if (user.externalId.startsWith('seed:')) throw forbidden('This sample account has no sign-in login');
+  if (!user.email) {
+    throw new HttpError(409, 'no_current_email', 'Your account has no current email to confirm with. Ask a BluGreen admin to change it.');
+  }
   if (!hasDirectory()) directory(); // 503 with the reason
   const pool = await db();
   const taken = await pool.query('select 1 from users where lower(email) = $1 and id <> $2', [email, user.id]);
   if (taken.rowCount || (await directory().findByEmail(email))) throw conflict('Another account already uses that email');
-  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  const code = newCode();
+  const currentCode = newCode();
   await pool.query(
-    `insert into email_changes (user_id, new_email, code_hash, expires_at) values ($1, $2, $3, now() + interval '15 minutes')
-     on conflict (user_id) do update set new_email = excluded.new_email, code_hash = excluded.code_hash, attempts = 0,
-       expires_at = excluded.expires_at, created_at = now()`,
-    [user.id, email, sha(code).toString('hex')],
+    `insert into email_changes (user_id, new_email, code_hash, current_code_hash, expires_at)
+     values ($1, $2, $3, $4, now() + interval '15 minutes')
+     on conflict (user_id) do update set new_email = excluded.new_email, code_hash = excluded.code_hash,
+       current_code_hash = excluded.current_code_hash, attempts = 0, expires_at = excluded.expires_at, created_at = now()`,
+    [user.id, email, sha(code).toString('hex'), sha(currentCode).toString('hex')],
   );
+  const toCurrent = await sendEmail({
+    to: [user.email],
+    subject: 'Confirm your BluGreen AI email change',
+    text: [
+      `Someone asked to change your BluGreen AI sign-in email to ${email}.`,
+      '',
+      `Code for your current address: ${currentCode}`,
+      '',
+      'Enter it in BluGreen AI within 15 minutes, along with the code sent to the new address.',
+      "If you didn't ask for this, don't share this code, and change your password.",
+    ].join('\n'),
+  });
+  if (!toCurrent) throw new HttpError(502, 'email_failed', 'We could not send the code to your current email. Try again later.');
   const sent = await sendEmail({
     to: [email],
     subject: 'Your BluGreen AI email change code',
@@ -103,24 +128,31 @@ export async function startEmailChange(user: CurrentUser, newEmail: string) {
     ].join('\n'),
   });
   if (!sent) throw new HttpError(502, 'email_failed', 'We could not send the code. Check the address and try again.');
-  return { sentTo: email };
+  return { sentTo: email, currentSentTo: user.email };
 }
 
-/** Checks the code and changes the email on the login and the account; tells the old address. */
-export async function confirmEmailChange(user: CurrentUser, code: string) {
+const codeMatches = (code: string, hash: string | null) =>
+  !!hash && /^\d{6}$/.test(code.trim()) && timingSafeEqual(sha(code.trim()), Buffer.from(hash, 'hex'));
+
+/**
+ * Checks both codes (new address and current address) and changes the email on the login and
+ * the account; tells the old address.
+ */
+export async function confirmEmailChange(user: CurrentUser, code: string, currentCode: string) {
   const pool = await db();
   const row = (
-    await pool.query<{ new_email: string; code_hash: string; attempts: number; expired: boolean }>(
-      `select new_email, code_hash, attempts, expires_at < now() as expired from email_changes where user_id = $1`,
+    await pool.query<{ new_email: string; code_hash: string; current_code_hash: string | null; attempts: number; expired: boolean }>(
+      `select new_email, code_hash, current_code_hash, attempts, expires_at < now() as expired from email_changes where user_id = $1`,
       [user.id],
     )
   ).rows[0];
   if (!row || row.expired) throw new HttpError(410, 'code_expired', 'That code expired. Ask for a new one.');
   if (row.attempts >= 5) throw new HttpError(423, 'too_many_attempts', 'Too many wrong codes. Ask for a new one.');
-  const ok = /^\d{6}$/.test(code.trim()) && timingSafeEqual(sha(code.trim()), Buffer.from(row.code_hash, 'hex'));
+  // A row from before SEC-02 has no current-address code; it can't be confirmed.
+  const ok = codeMatches(code, row.code_hash) && codeMatches(currentCode, row.current_code_hash);
   if (!ok) {
     await pool.query('update email_changes set attempts = attempts + 1 where user_id = $1', [user.id]);
-    throw new HttpError(400, 'wrong_code', 'That code is not right.');
+    throw new HttpError(400, 'wrong_code', 'One of the codes is not right.');
   }
   const old = user.email;
   await directory().update(user.externalId, { email: row.new_email });

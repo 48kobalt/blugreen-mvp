@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import AccessCodeForm from '../components/AccessCodeForm';
+import DevRibbon from '../components/DevRibbon';
 import Logo from '../components/Logo';
 import { Button, Modal } from '../components/ui';
 import { signIn } from '../lib/auth';
@@ -19,6 +20,7 @@ export default function Landing({ misconfigured }: { misconfigured?: boolean }) 
 
   return (
     <div className="landing">
+      <DevRibbon />
       <header className="landing-bar">
         <Logo tagline />
         {config.envLabel ? <span className="env-badge">{config.envLabel}</span> : null}
@@ -56,8 +58,11 @@ export default function Landing({ misconfigured }: { misconfigured?: boolean }) 
           <p>Answers come from your lesson notes, your goals and your swing, and name the lesson they came from.</p>
         </div>
         <div>
-          <h2>Never made up</h2>
-          <p>If your lessons don't cover it, BluGreen AI says so, and general tips are always labeled as general.</p>
+          <h2>Says when it doesn't know</h2>
+          <p>
+            If your lessons don't cover it, BluGreen AI says so, and general tips are always labeled as general. AI answers can still be
+            wrong.
+          </p>
         </div>
       </section>
 
@@ -79,7 +84,9 @@ export default function Landing({ misconfigured }: { misconfigured?: boolean }) 
           </ul>
         </div>
       </section>
-      <footer className="landing-foot">© BluGreen AI</footer>
+      <footer className="landing-foot">
+        © BluGreen AI · <a href="/terms">Disclaimer and terms</a>
+      </footer>
 
       <Modal open={askCode} title="Create your account" onClose={() => setAskCode(false)}>
         <p>BluGreen AI is invitation-only while we test it with friends and family. Enter the invite code you were given.</p>

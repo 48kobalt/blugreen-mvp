@@ -31,8 +31,11 @@ async function headers(): Promise<Record<string, string>> {
   return h;
 }
 
-/** Calls /api/<path> and returns the JSON body (undefined for 204). */
-export async function request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+/**
+ * Calls /api/<path> and returns the JSON body (undefined for 204). timeoutMs gives up waiting
+ * (REL-01) with an ApiError whose code is 'timeout'.
+ */
+export async function request<T>(method: Method, path: string, body?: unknown, opts: { timeoutMs?: number } = {}): Promise<T> {
   const h = await headers();
   if (body !== undefined) h['Content-Type'] = 'application/json';
   let res: Response;
@@ -41,8 +44,12 @@ export async function request<T>(method: Method, path: string, body?: unknown): 
       method,
       headers: h,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: opts.timeoutMs ? AbortSignal.timeout(opts.timeoutMs) : undefined,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'TimeoutError') {
+      throw new ApiError(0, 'timeout', 'This is taking longer than usual. Check your connection and try again.');
+    }
     throw new ApiError(0, 'network', 'Cannot reach BluGreen. Check your connection and try again.');
   }
   if (res.status === 204) return undefined as T;
@@ -79,7 +86,7 @@ export async function putBlob<T>(path: string, blob: Blob): Promise<T> {
 
 export const api = {
   get: <T>(path: string) => request<T>('GET', path),
-  post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}),
+  post: <T>(path: string, body?: unknown, opts?: { timeoutMs?: number }) => request<T>('POST', path, body ?? {}, opts),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   del: <T = void>(path: string) => request<T>('DELETE', path),

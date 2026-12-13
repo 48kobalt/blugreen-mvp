@@ -88,6 +88,14 @@ export const FAQ: Article[] = [
     tags: ['time', 'time zone', 'calendar', 'wrong time'],
   },
   {
+    // LGL-01. PLACEHOLDER wording pending legal review; keep in step with web/src/pages/TermsPage.tsx.
+    id: 'disclaimer-terms',
+    title: 'Is the advice guaranteed? (Disclaimer and terms)',
+    body:
+      'No. The whole BluGreen AI service, including the app, accounts, scheduling, messages, lesson recordings, transcripts and summaries, and coach answers, is provided as is, with no warranties of any kind. Coach answers are written by AI and can be wrong or incomplete, so check anything important with your instructor. Nothing in BluGreen AI is medical advice: for pain or injury, see a qualified health professional. Read the full Disclaimer and terms from Help, Settings, or the link under the coach.',
+    tags: ['disclaimer', 'terms', 'warranty', 'guarantee', 'accurate', 'liability', 'legal', 'medical', 'wrong answer'],
+  },
+  {
     id: 'privacy',
     title: 'Who can see my notes?',
     body:

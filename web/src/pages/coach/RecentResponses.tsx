@@ -34,7 +34,7 @@ export default function RecentResponses({ portal }: { portal: Portal }) {
                   <strong>{q?.body ?? 'Question'}</strong>
                   <span className="muted small">{fmtWhen(a.createdAt)}</span>
                 </div>
-                <CoachAnswer message={a} portal={portal} />
+                <CoachAnswer message={a} question={q?.body} portal={portal} />
               </li>
             ))}
           </ul>

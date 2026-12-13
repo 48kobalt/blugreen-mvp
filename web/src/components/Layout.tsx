@@ -8,6 +8,7 @@ import { lastPortal, rememberPortal, type Portal } from '../lib/last-portal';
 import { useSession } from '../lib/session';
 import type { Conversation } from '../lib/types';
 import { NOTIFICATIONS_CHANGED } from '../pages/NotificationsPage';
+import DevRibbon from './DevRibbon';
 import Logo from './Logo';
 import { Avatar } from './ui';
 
@@ -120,6 +121,7 @@ export default function Layout() {
 
   return (
     <div className="app">
+      <DevRibbon />
       <header className="topbar">
         <button
           type="button"

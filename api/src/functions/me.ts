@@ -3,6 +3,7 @@ import { apply, latestApplication, requestNewKey, withdraw } from '../lib/applic
 import { db } from '../lib/db.js';
 import { closeInstructorPortal, keyStatus, openInstructorPortal, portalSessionValid } from '../lib/instructor-key.js';
 import { created, PORTAL_HEADER, route } from '../lib/http.js';
+import { currentTermsVersion } from '../lib/terms.js';
 import {
   accountDetails,
   getSettings,
@@ -33,8 +34,16 @@ route('me', 'me', {
     handler: async ({ user, req }) => {
       const isInstructor = user.roles.has('instructor');
       const isAdmin = user.roles.has('admin');
-      const details = (await (await db()).query<{ birthday: string | null; phone: string | null; photo_updated_at: Date | null; created_at: Date }>(
-        `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone, photo_updated_at, created_at from users where id = $1`,
+      const details = (await (await db()).query<{
+        birthday: string | null;
+        phone: string | null;
+        photo_updated_at: Date | null;
+        created_at: Date;
+        terms_version: string | null;
+        terms_accepted_at: Date | null;
+      }>(
+        `select to_char(birthday, 'YYYY-MM-DD') as birthday, phone, photo_updated_at, created_at, terms_version, terms_accepted_at
+           from users where id = $1`,
         [user.id],
       )).rows[0];
       return {
@@ -46,6 +55,8 @@ route('me', 'me', {
         phone: details?.phone ?? null,
         photoUpdatedAt: details?.photo_updated_at ?? null,
         createdAt: details?.created_at,
+        // LGL-01: the web app asks for acceptance while accepted differs from current.
+        terms: { current: currentTermsVersion(), accepted: details?.terms_version ?? null, acceptedAt: details?.terms_accepted_at ?? null },
         roles: [...user.roles].sort(),
         instructorKey: isInstructor ? await keyStatus(user.id) : { issued: false, lockedUntil: null },
         // Admins open the instructor portal without a key.

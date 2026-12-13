@@ -10,6 +10,7 @@ import {
   setPhoto,
   startEmailChange,
 } from '../lib/my-account.js';
+import { acceptTerms } from '../lib/terms.js';
 
 // The person's own account: age check, photo, sign-in email, deleting the account.
 
@@ -22,6 +23,17 @@ route('me-age', 'me/age', {
       const r = await confirmAge(ctx.user.id, birthday);
       if (!r.accepted) throw new HttpError(403, 'account_blocked', 'BluGreen AI is for adults 18 and over.');
       return r;
+    },
+  },
+});
+
+// LGL-01: accept the Disclaimer and terms (the version the person was shown).
+route('me-terms', 'me/terms', {
+  POST: {
+    access: 'user',
+    handler: async (ctx) => {
+      const { version } = await ctx.body(z.object({ version: z.string().max(40) }));
+      return acceptTerms(ctx.user.id, version);
     },
   },
 });
@@ -51,8 +63,8 @@ route('person-photo', 'people/{id}/photo', {
   },
 });
 
-// P2: change the sign-in email. The web app asks for the password again first; a code then goes
-// to the new address, and the old address is told once it changes.
+// P2: change the sign-in email. The web app asks for the password again first; codes then go to
+// the new address and to the current one (SEC-02), and the old address is told once it changes.
 route('me-email-start', 'me/email/start', {
   POST: {
     access: 'user',
@@ -67,8 +79,8 @@ route('me-email-confirm', 'me/email/confirm', {
   POST: {
     access: 'user',
     handler: async (ctx) => {
-      const { code } = await ctx.body(z.object({ code: z.string().max(20) }));
-      return confirmEmailChange(ctx.user, code);
+      const { code, currentCode } = await ctx.body(z.object({ code: z.string().max(20), currentCode: z.string().max(20) }));
+      return confirmEmailChange(ctx.user, code, currentCode);
     },
   },
 });

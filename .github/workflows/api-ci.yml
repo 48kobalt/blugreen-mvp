@@ -44,6 +44,8 @@ jobs:
           cache-dependency-path: api/package-lock.json
 
       - run: npm ci
+      # SEC-04: fail on high or critical advisories in what ships.
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run build
       - name: Test
         run: npm test

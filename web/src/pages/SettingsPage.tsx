@@ -98,6 +98,8 @@ export default function SettingsPage() {
       <CalendarCard />
       <SecurityCard />
 
+      <LegalCard />
+
       <Card title="Help and contact">
         <div className="row">
           <Link className="btn btn-secondary" to="/help">
@@ -116,6 +118,20 @@ export default function SettingsPage() {
         </p>
       </Card>
     </div>
+  );
+}
+
+/** LGL-01: what this account accepted, and a way back to the full text. */
+function LegalCard() {
+  const { me } = useSession();
+  const t = me.terms;
+  return (
+    <Card title="Legal">
+      <p className="small">
+        {t?.acceptedAt ? `You accepted the Disclaimer and terms (version ${t.accepted}) on ${fmtDateTime(t.acceptedAt)}. ` : ''}
+        BluGreen AI is provided as is, with no warranties. <Link to="/terms">Read the Disclaimer and terms</Link>
+      </p>
+    </Card>
   );
 }
 

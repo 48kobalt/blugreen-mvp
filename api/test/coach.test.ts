@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setCoachBudgetForTests } from '../src/lib/coach/index.js';
 import { setModelForTests, type ModelRequest, type ModelTurn } from '../src/lib/coach/model.js';
 import { closeDb, db } from '../src/lib/db.js';
 import { seed } from '../src/lib/seed.js';
@@ -8,7 +9,7 @@ import { as, resetDatabase } from './helpers.js';
 // which data reaches the model, how answers are recorded, and that nothing changes until confirmed.
 
 let requests: ModelRequest[] = [];
-let script: (req: ModelRequest, round: number) => ModelTurn;
+let script: (req: ModelRequest, round: number) => ModelTurn | Promise<ModelTurn>;
 
 const answer = (a: Record<string, unknown>): ModelTurn => ({
   content: JSON.stringify({ sources: [], offerGeneral: false, kind: 'notes', ...a }),
@@ -248,5 +249,40 @@ describe('history on every device (G1)', () => {
     expect((await j.post('coach/ask', { question: 'one' })).status).toBe(200);
     expect((await j.post('coach/ask', { question: 'two' })).body.error.code).toBe('coach_daily_limit');
     delete process.env.COACH_DAILY_LIMIT;
+  });
+});
+
+describe('time budget (REL-01)', () => {
+  afterAll(() => setCoachBudgetForTests(undefined));
+
+  it('a model that never answers ends in a clear error within the budget; the question is not kept or counted', async () => {
+    const s = await sarah();
+    const userId = (await s.get('me')).body.id;
+    const usage = async () =>
+      (await (await db()).query<{ q: number }>('select coalesce(sum(questions), 0)::int q from coach_usage where user_id = $1', [userId])).rows[0].q;
+    const before = await usage();
+    const historyBefore = (await s.get('coach/history?portal=student&limit=200')).body.length;
+    setCoachBudgetForTests(150);
+    let aborted = false;
+    script = (req) =>
+      new Promise<ModelTurn>(() => {
+        req.signal?.addEventListener('abort', () => (aborted = true));
+      });
+    const started = Date.now();
+    const r = await s.post('coach/ask', { question: 'Will this ever answer?', portal: 'student' });
+    expect(Date.now() - started).toBeLessThan(2000);
+    expect(r.status).toBe(504);
+    expect(r.body.error.code).toBe('coach_timeout');
+    expect(aborted).toBe(true);
+    expect((await s.get('coach/history?portal=student&limit=200')).body.length).toBe(historyBefore);
+    expect(await usage()).toBe(before);
+  });
+
+  it('a slow tool loop is cut off across rounds, not per round', async () => {
+    const s = await sarah();
+    setCoachBudgetForTests(200);
+    script = () => new Promise<ModelTurn>((ok) => setTimeout(() => ok(call('search_help', { query: 'help' })), 60));
+    const r = await s.post('coach/ask', { question: 'Loop forever', portal: 'student' });
+    expect(r.body.error.code).toBe('coach_timeout');
   });
 });
