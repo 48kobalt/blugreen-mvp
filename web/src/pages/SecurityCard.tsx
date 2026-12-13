@@ -53,6 +53,7 @@ function ChangeEmail() {
   );
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [currentCode, setCurrentCode] = useState('');
   const act = useAction();
 
   const begin = () => {
@@ -65,13 +66,15 @@ function ChangeEmail() {
     e.preventDefault();
     void act.run(async () => {
       await api.post('me/email/start', { email });
+      setCode('');
+      setCurrentCode('');
       setStep('code');
     });
   };
   const confirm = (e: FormEvent) => {
     e.preventDefault();
     void act.run(async () => {
-      await api.post('me/email/confirm', { code });
+      await api.post('me/email/confirm', { code, currentCode });
       await reloadMe();
       setStep('done');
       params.delete('change');
@@ -91,7 +94,7 @@ function ChangeEmail() {
   }
   return step === 'email' ? (
     <form className="form" onSubmit={sendCode}>
-      <Field label="New email" hint="We'll send a code to it to make sure it's yours.">
+      <Field label="New email" hint="We'll send a code to it, and another to your current email, to make sure it's you.">
         {(id) => <input id={id} type="email" required maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} />}
       </Field>
       <ErrorNote error={act.error} />
@@ -106,14 +109,20 @@ function ChangeEmail() {
     </form>
   ) : (
     <form className="form" onSubmit={confirm}>
-      <Field label={`Code sent to ${email}`} hint="It expires in 15 minutes. Check junk mail if it isn't there.">
+      <p className="muted small">We sent two codes. They expire in 15 minutes. Check junk mail if they aren't there.</p>
+      <Field label={`Code sent to ${email}`}>
         {(id) => (
           <input id={id} inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
         )}
       </Field>
+      <Field label={`Code sent to your current email${me.email ? ` (${me.email})` : ''}`}>
+        {(id) => (
+          <input id={id} inputMode="numeric" required value={currentCode} onChange={(e) => setCurrentCode(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+        )}
+      </Field>
       <ErrorNote error={act.error} />
       <div className="row">
-        <Button type="submit" busy={act.busy} disabled={code.length !== 6}>
+        <Button type="submit" busy={act.busy} disabled={code.length !== 6 || currentCode.length !== 6}>
           Change my email
         </Button>
         <Button variant="ghost" onClick={() => setStep('email')}>

@@ -103,20 +103,41 @@ describe('profile photo (P1)', () => {
 });
 
 describe('changing the sign-in email (P2)', () => {
-  it('needs the code sent to the new address, changes the login, and tells the old address', async () => {
+  it('needs the codes sent to the new and the current address, changes the login, and tells the old address', async () => {
     const id = (await dir.create({ email: 'old@example.com', displayName: 'Pat', password: 'x' })).id;
     const pat = await as(id, 'old@example.com', 'Pat');
     await pat.get('me');
     outbox.length = 0;
-    expect((await pat.post('me/email/start', { email: 'New@Example.com' })).body).toEqual({ sentTo: 'new@example.com' });
-    const code = outbox[0].text.match(/code: (\d{6})/)![1];
-    expect(outbox[0].to).toEqual(['new@example.com']);
-    expect((await pat.post('me/email/confirm', { code: code === '000000' ? '111111' : '000000' })).body.error.code).toBe('wrong_code');
-    expect((await pat.post('me/email/confirm', { code })).body).toEqual({ email: 'new@example.com' });
+    expect((await pat.post('me/email/start', { email: 'New@Example.com' })).body).toEqual({
+      sentTo: 'new@example.com',
+      currentSentTo: 'old@example.com',
+    });
+    const toNew = outbox.find((m) => m.to[0] === 'new@example.com')!;
+    const toOld = outbox.find((m) => m.to[0] === 'old@example.com')!;
+    const code = toNew.text.match(/code: (\d{6})/)![1];
+    const currentCode = toOld.text.match(/current address: (\d{6})/)![1];
+    const wrong = (c: string) => (c === '000000' ? '111111' : '000000');
+    expect((await pat.post('me/email/confirm', { code: wrong(code), currentCode })).body.error.code).toBe('wrong_code');
+    expect((await pat.post('me/email/confirm', { code, currentCode: wrong(currentCode) })).body.error.code).toBe('wrong_code');
+    expect(logins.get(id)!.email).toBe('old@example.com');
+    expect((await pat.post('me/email/confirm', { code, currentCode })).body).toEqual({ email: 'new@example.com' });
     expect(logins.get(id)!.email).toBe('new@example.com');
     expect((await pat.get('me')).body.email).toBe('new@example.com');
     expect(outbox.at(-1)).toMatchObject({ to: ['old@example.com'], subject: 'Your BluGreen AI sign-in email was changed' });
-    expect((await pat.post('me/email/confirm', { code })).body.error.code).toBe('code_expired');
+    expect((await pat.post('me/email/confirm', { code, currentCode })).body.error.code).toBe('code_expired');
+  });
+
+  it('a token alone cannot change the email: the code from the new address is not enough (SEC-02)', async () => {
+    const id = (await dir.create({ email: 'victim@example.com', displayName: 'Vic', password: 'x' })).id;
+    const thief = await as(id, 'victim@example.com', 'Vic');
+    await thief.get('me');
+    outbox.length = 0;
+    await thief.post('me/email/start', { email: 'thief@example.com' });
+    const code = outbox.find((m) => m.to[0] === 'thief@example.com')!.text.match(/code: (\d{6})/)![1];
+    expect((await thief.post('me/email/confirm', { code })).status).toBe(400); // currentCode is required
+    for (let i = 0; i < 5; i++) await thief.post('me/email/confirm', { code, currentCode: String(i).padStart(6, '0') });
+    expect((await thief.post('me/email/confirm', { code, currentCode: '999999' })).body.error.code).toBe('too_many_attempts');
+    expect(logins.get(id)!.email).toBe('victim@example.com');
   });
 
   it('refuses an email someone else uses', async () => {

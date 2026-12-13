@@ -51,8 +51,8 @@ route('person-photo', 'people/{id}/photo', {
   },
 });
 
-// P2: change the sign-in email. The web app asks for the password again first; a code then goes
-// to the new address, and the old address is told once it changes.
+// P2: change the sign-in email. The web app asks for the password again first; codes then go to
+// the new address and to the current one (SEC-02), and the old address is told once it changes.
 route('me-email-start', 'me/email/start', {
   POST: {
     access: 'user',
@@ -67,8 +67,8 @@ route('me-email-confirm', 'me/email/confirm', {
   POST: {
     access: 'user',
     handler: async (ctx) => {
-      const { code } = await ctx.body(z.object({ code: z.string().max(20) }));
-      return confirmEmailChange(ctx.user, code);
+      const { code, currentCode } = await ctx.body(z.object({ code: z.string().max(20), currentCode: z.string().max(20) }));
+      return confirmEmailChange(ctx.user, code, currentCode);
     },
   },
 });
