@@ -7,6 +7,8 @@ export interface Me {
   email: string | null;
   displayName: string;
   birthday: string | null;
+  /** LGL-01: the Disclaimer and terms version to accept, and what this account accepted. */
+  terms: { current: string; accepted: string | null; acceptedAt: string | null };
   phone: string | null;
   roles: Role[];
   instructorKey: { issued: boolean; lockedUntil: string | null };

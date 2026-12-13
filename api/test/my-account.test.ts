@@ -184,3 +184,17 @@ describe('deleting an account (A5)', () => {
     expect((await admin.call('DELETE', 'me/account', { confirm: true })).status).toBe(403);
   });
 });
+
+describe('Disclaimer and terms (LGL-01)', () => {
+  it('a new account has not accepted; accepting the current version is recorded with the time', async () => {
+    const t = await as('oid-terms', 'terms@example.com', 'Terry');
+    const me = (await t.get('me')).body;
+    expect(me.terms).toMatchObject({ current: '2026-12-draft-local', accepted: null, acceptedAt: null });
+    expect((await t.post('me/terms', { version: 'old-version' })).body.error.code).toBe('terms_changed');
+    const r = await t.post('me/terms', { version: me.terms.current });
+    expect(r.body.version).toBe('2026-12-draft-local');
+    const after = (await t.get('me')).body.terms;
+    expect(after.accepted).toBe('2026-12-draft-local');
+    expect(new Date(after.acceptedAt).getTime()).toBeGreaterThan(Date.now() - 60_000);
+  });
+});

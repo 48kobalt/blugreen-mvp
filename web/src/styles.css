@@ -28,6 +28,7 @@
   --on-green: #fff;
   --on-accent: #fff;
   --danger: #b42318;
+  --warn-ink: #7a4b00;
   --tint: var(--dew);
   --accent: var(--green);
   --radius: 12px;

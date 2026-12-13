@@ -10,6 +10,7 @@ import {
   setPhoto,
   startEmailChange,
 } from '../lib/my-account.js';
+import { acceptTerms } from '../lib/terms.js';
 
 // The person's own account: age check, photo, sign-in email, deleting the account.
 
@@ -22,6 +23,17 @@ route('me-age', 'me/age', {
       const r = await confirmAge(ctx.user.id, birthday);
       if (!r.accepted) throw new HttpError(403, 'account_blocked', 'BluGreen AI is for adults 18 and over.');
       return r;
+    },
+  },
+});
+
+// LGL-01: accept the Disclaimer and terms (the version the person was shown).
+route('me-terms', 'me/terms', {
+  POST: {
+    access: 'user',
+    handler: async (ctx) => {
+      const { version } = await ctx.body(z.object({ version: z.string().max(40) }));
+      return acceptTerms(ctx.user.id, version);
     },
   },
 });

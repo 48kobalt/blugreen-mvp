@@ -14,6 +14,7 @@
   --on-green: #06210f;
   --on-accent: #06210f;
   --danger: #ff9b8f;
+  --warn-ink: #ffd58a;
   --mist: #12364d;
   --dew: #123a2b;
   --sand: #0b2333;
@@ -214,3 +215,39 @@
 .recording-row:hover { text-decoration: none; }
 .lesson-audio { width: 100%; margin-top: 0.5rem; }
 .transcript { white-space: pre-wrap; font-size: 0.92rem; }
+
+/* LGL-01: Dev test-site ribbon, coach reminder, medical line, terms. */
+.dev-ribbon {
+  display: flex; gap: 0.4rem; align-items: flex-start;
+  padding: 0.35rem 0.75rem; font-size: 0.8rem; font-weight: 600;
+  background: var(--warn-bg); color: var(--warn-ink); border-bottom: 1px solid var(--flag);
+}
+.dev-ribbon a { color: inherit; text-decoration: underline; }
+.dev-ribbon-text { flex: 1; }
+.dev-ribbon-toggle {
+  flex: none; display: grid; place-items: center; width: 32px; height: 28px; margin: -0.25rem -0.4rem -0.25rem auto;
+  background: none; border: 0; border-radius: 6px; color: inherit; cursor: pointer;
+}
+.dev-ribbon-toggle:hover { background: rgb(127 127 127 / 18%); }
+.dev-ribbon-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.dev-ribbon-toggle svg { transition: transform 0.15s; }
+.dev-ribbon.min .dev-ribbon-toggle svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .dev-ribbon-toggle svg { transition: none; } }
+
+.coach-dock { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding-bottom: 0.25rem; }
+.coach-dock .coach-composer { position: static; }
+.coach-disc { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 0.35rem 0.25rem 0; line-height: 1.35; }
+@media (max-width: 860px) {
+  .coach-dock { bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+.medical-line {
+  display: flex; gap: 0.4rem; align-items: flex-start; margin: 0.4rem 0 0; padding: 0.4rem 0.55rem;
+  font-size: 0.85rem; border-radius: 8px; background: var(--warn-bg); color: var(--warn-ink);
+}
+.medical-line a { color: inherit; text-decoration: underline; }
+.terms h2 { margin-top: 1.25rem; }
+.terms-summary { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.35rem; }
+.terms-full summary { cursor: pointer; font-weight: 600; color: var(--green); }
+.terms-full[open] { max-height: 40vh; overflow: auto; padding-right: 0.25rem; }
+.check-row { display: flex; gap: 0.6rem; align-items: flex-start; }
+.check-row input { margin-top: 0.3rem; }

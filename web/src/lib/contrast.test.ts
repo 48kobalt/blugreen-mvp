@@ -36,6 +36,8 @@ const text: [string, string, string][] = [
   ['danger', 'error-bg', 'red badge'],
   ['dusk', 'surface', 'body text'],
   ['muted', 'surface', 'muted text'],
+  ['muted', 'bg', 'coach reminder under the composer'],
+  ['warn-ink', 'warn-bg', 'test-site ribbon and medical line'],
 ];
 const nonText: [string, string, string][] = [
   ['focus', 'surface', 'focus ring on cards'],

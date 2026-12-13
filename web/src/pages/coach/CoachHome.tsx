@@ -182,6 +182,7 @@ export default function CoachHome({ portal }: { portal: Portal }) {
                 <span className="from">Coach</span>
                 <CoachAnswer
                   message={m}
+                  question={shown[i - 1]?.role === 'user' ? shown[i - 1].body : undefined}
                   portal={portal}
                   busy={busy}
                   onGeneral={() => void send(questionBefore(i), true)}
@@ -222,36 +223,45 @@ export default function CoachHome({ portal }: { portal: Portal }) {
         <div ref={endRef} />
       </div>
 
-      <form className="coach-composer" onSubmit={submit}>
-        <label htmlFor="coach-q" className="visually-hidden">
-          Ask your coach
-        </label>
-        <textarea
-          id="coach-q"
-          ref={inputRef}
-          rows={1}
-          maxLength={2000}
-          enterKeyHint="send"
-          placeholder={portal === 'student' ? 'Ask your coach about your game…' : 'Ask about your students…'}
-          value={input}
-          onChange={(e) => {
-            setInput(e.target.value);
-            e.target.style.height = 'auto';
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-        />
-        <button type="submit" className="send" disabled={busy || !input.trim()} aria-label="Send">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
-            <path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-      </form>
+      <div className="coach-dock">
+        <form className="coach-composer" onSubmit={submit}>
+          <label htmlFor="coach-q" className="visually-hidden">
+            Ask your coach
+          </label>
+          <textarea
+            id="coach-q"
+            ref={inputRef}
+            rows={1}
+            maxLength={2000}
+            enterKeyHint="send"
+            placeholder={portal === 'student' ? 'Ask your coach about your game…' : 'Ask about your students…'}
+            value={input}
+            onChange={(e) => {
+              setInput(e.target.value);
+              e.target.style.height = 'auto';
+              e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+          />
+          <button type="submit" className="send" disabled={busy || !input.trim()} aria-label="Send">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden>
+              <path d="M4 12h14M12 5l7 7-7 7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </form>
+        {/* LGL-01: one line, always visible; the full text is one tap away. */}
+        <p className="coach-disc">
+          {portal === 'student'
+            ? "AI answers can be wrong. They don't replace your instructor or medical advice."
+            : 'AI answers can be wrong. Check anything important against your own notes.'}{' '}
+          BluGreen comes with no warranties. <Link to="/terms">Terms</Link>
+        </p>
+      </div>
     </div>
   );
 }

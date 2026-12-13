@@ -27,6 +27,8 @@ import KeyGate from './pages/instructor/KeyGate';
 import StudentDetail from './pages/instructor/StudentDetail';
 import Students from './pages/instructor/Students';
 import Landing from './pages/Landing';
+import TermsPage, { StandaloneTerms, TermsText } from './pages/TermsPage';
+import { isTestSite } from './lib/terms';
 import SettingsPage from './pages/SettingsPage';
 import MessagesPage from './pages/shared/MessagesPage';
 import StudentInstructor from './pages/student/StudentInstructor';
@@ -36,6 +38,8 @@ import StudentProfilePage from './pages/student/StudentProfilePage';
 import { birthdayLimits } from './pages/shared/AccountCard';
 
 export default function App() {
+  // LGL-01: the Disclaimer and terms open without signing in (and before accepting them).
+  if (window.location.pathname === '/terms') return <StandaloneTerms />;
   const invite = inviteFromPath() ?? savedInvite();
   if (!config.devUser) {
     if (!authConfigured) return <Landing misconfigured />;
@@ -137,6 +141,9 @@ function Boot() {
   if (!loaded.me.birthday) {
     return <AgeGate onDone={(err) => (err ? setError(err) : setAttempt((n) => n + 1))} />;
   }
+  if (loaded.me.terms && loaded.me.terms.accepted !== loaded.me.terms.current) {
+    return <TermsGate version={loaded.me.terms.current} renewed={!!loaded.me.terms.accepted} onDone={() => setAttempt((n) => n + 1)} />;
+  }
   return (
     <SessionProvider me={loaded.me} settings={loaded.settings}>
       <BrowserRouter>
@@ -188,6 +195,69 @@ function AgeGate({ onDone }: { onDone: (blocked?: unknown) => void }) {
   );
 }
 
+/**
+ * LGL-01: every account accepts the Disclaimer and terms before first use, and again when the
+ * version changes (for example the attorney's final wording). The API stores version and time.
+ */
+function TermsGate({ version, renewed, onDone }: { version: string; renewed: boolean; onDone: () => void }) {
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<unknown>();
+  return (
+    <div className="center-screen">
+      <form
+        className="card narrow form terms-gate"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setErr(undefined);
+          try {
+            await api.post('me/terms', { version });
+            onDone();
+          } catch (error) {
+            setErr(error);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Logo tagline />
+        <h1>{renewed ? 'Our terms have changed' : 'Before you start'}</h1>
+        <p>Please read and accept these terms before using BluGreen AI.</p>
+        <ul className="terms-summary">
+          <li>The whole BluGreen service, including lessons, scheduling, messages, recordings and AI answers, is provided as is, with no warranties of any kind.</li>
+          <li>AI answers can be wrong or incomplete.</li>
+          <li>Nothing here replaces your instructor, or a doctor for pain or injury.</li>
+          {isTestSite ? <li>This is the {config.envLabel} test site. Your data may be reset at any time.</li> : null}
+        </ul>
+        <details className="terms-full">
+          <summary>Read the full Disclaimer and terms</summary>
+          <TermsText />
+        </details>
+        <label className="check-row">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} required />
+          <span>
+            I have read and accept the{' '}
+            <a href="/terms" target="_blank" rel="noopener">
+              Disclaimer and terms
+            </a>
+            .
+          </span>
+        </label>
+        <ErrorNote error={err} />
+        <Button type="submit" busy={busy} disabled={!agreed}>
+          Continue
+        </Button>
+        {config.devUser ? null : (
+          <Button variant="ghost" onClick={() => void signOut()}>
+            Sign out
+          </Button>
+        )}
+      </form>
+    </div>
+  );
+}
+
 function AppRoutes() {
   return (
     <Routes>
@@ -218,6 +288,7 @@ function AppRoutes() {
         </Route>
         <Route path="settings" element={<SettingsPage />} />
         <Route path="help" element={<HelpPage />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="admin" element={<AdminGate />}>
           <Route index element={<AdminPage />} />

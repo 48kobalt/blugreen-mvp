@@ -17,6 +17,9 @@ export default function HelpPage() {
   return (
     <div className="page narrow-page">
       <PageHeader title="Help" subtitle="How BluGreen AI works, and what to do when something doesn't." />
+      <p>
+        <Link to="/terms">Disclaimer and terms</Link>: BluGreen AI comes with no warranties, and AI answers can be wrong.
+      </p>
       <ErrorNote error={articles.error} />
       {articles.loading && !articles.data ? <Loading /> : null}
       {articles.data ? (
