@@ -6,9 +6,11 @@ import { HttpError } from './errors.js';
 // the web app (web/src/pages/TermsPage.tsx). Each environment has its own version, so Dev testers
 // accept the Dev wording (with the test-site notice) and Prod users the final wording.
 //
-// PLACEHOLDER: "2026-12-draft" is draft wording pending review by BluGreen's attorney. When the
-// final wording arrives, change TERMS_BASE (and the web page) and everyone is asked again.
-export const TERMS_BASE = '2026-12-draft';
+// PLACEHOLDER: "2026-12-draft-2" (adds "No guarantee of results") is draft wording pending review by
+// BluGreen's attorney. When the final wording arrives, change TERMS_BASE (and the web page) and
+// everyone is asked again.
+// Deploy the web app before the API, so nobody accepts a new version while seeing the old wording.
+export const TERMS_BASE = '2026-12-draft-2';
 
 export function currentTermsVersion(): string {
   const env = config().env;

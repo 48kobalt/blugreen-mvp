@@ -226,6 +226,7 @@ function TermsGate({ version, renewed, onDone }: { version: string; renewed: boo
         <p>Please read and accept these terms before using BluGreen AI.</p>
         <ul className="terms-summary">
           <li>The whole BluGreen service, including lessons, scheduling, messages, recordings and AI answers, is provided as is, with no warranties of any kind.</li>
+          <li>BluGreen AI does not guarantee any improvement in your golf game, your experience or your enjoyment.</li>
           <li>AI answers can be wrong or incomplete.</li>
           <li>Nothing here replaces your instructor, or a doctor for pain or injury.</li>
           {isTestSite ? <li>This is the {config.envLabel} test site. Your data may be reset at any time.</li> : null}

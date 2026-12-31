@@ -1,7 +1,7 @@
 import { config } from './config';
 
 // LGL-01: the Disclaimer and terms. The version must match the API's (api/src/lib/terms.ts), which
-// adds the environment: Dev accepts "2026-12-draft-dev", Prod "2026-12-draft".
+// adds the environment: Dev accepts "2026-12-draft-2-dev", Prod "2026-12-draft-2".
 // PLACEHOLDER: draft wording pending review by BluGreen's attorney.
 export const TERMS_DATE = 'December 2026';
 
