@@ -92,8 +92,8 @@ export const FAQ: Article[] = [
     id: 'disclaimer-terms',
     title: 'Is the advice guaranteed? (Disclaimer and terms)',
     body:
-      'No. The whole BluGreen AI service, including the app, accounts, scheduling, messages, lesson recordings, transcripts and summaries, and coach answers, is provided as is, with no warranties of any kind. Coach answers are written by AI and can be wrong or incomplete, so check anything important with your instructor. Nothing in BluGreen AI is medical advice: for pain or injury, see a qualified health professional. Read the full Disclaimer and terms from Help, Settings, or the link under the coach.',
-    tags: ['disclaimer', 'terms', 'warranty', 'guarantee', 'accurate', 'liability', 'legal', 'medical', 'wrong answer'],
+      'No. The whole BluGreen AI service, including the app, accounts, scheduling, messages, lesson recordings, transcripts and summaries, and coach answers, is provided as is, with no warranties of any kind. BluGreen AI does not guarantee any improvement in your golf game, your experience or your enjoyment; results vary from person to person. Coach answers are written by AI and can be wrong or incomplete, so check anything important with your instructor. Nothing in BluGreen AI is medical advice: for pain or injury, see a qualified health professional. Read the full Disclaimer and terms from Help, Settings, or the link under the coach.',
+    tags: ['disclaimer', 'terms', 'warranty', 'guarantee', 'improvement', 'results', 'accurate', 'liability', 'legal', 'medical', 'wrong answer'],
   },
   {
     id: 'privacy',

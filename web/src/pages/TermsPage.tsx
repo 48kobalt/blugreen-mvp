@@ -16,7 +16,7 @@ export function TermsText() {
   return (
     <>
       <p className="alert alert-warn small">Draft wording for review by BluGreen's attorney. Not final and not legal advice.</p>
-      <p className="muted small">Version: {TERMS_DATE}, draft{isTestSite ? ` (${config.envLabel} test site)` : ''}</p>
+      <p className="muted small">Version: {TERMS_DATE}, draft 2{isTestSite ? ` (${config.envLabel} test site)` : ''}</p>
 
       <h2 id="no-warranties">No warranties</h2>
       <p>
@@ -24,6 +24,18 @@ export function TermsText() {
         transcripts and summaries, and AI coach answers, is provided "as is" and "as available", without warranties of any kind, express
         or implied. This includes any warranty of accuracy, availability, uninterrupted or error-free operation, keeping your data, fitness
         for a particular purpose and non-infringement.
+      </p>
+
+      <h2 id="no-guarantee">No guarantee of results</h2>
+      <p>
+        BluGreen AI does not guarantee any improvement in your golf game, including your scores, handicap, swing or skills. It also does not
+        guarantee that you will be satisfied with your experience, or that you will enjoy golf, your lessons or BluGreen AI more. Results
+        vary from person to person and depend on many things outside BluGreen's control, such as practice, physical condition, equipment and
+        course conditions.
+      </p>
+      <p>
+        This applies to everything in BluGreen AI, including AI coach answers, lesson summaries, and advice or lessons from instructors you
+        connect with here. Goals, examples and suggestions are not promises of results.
       </p>
 
       <h2 id="ai-advice">AI-generated advice</h2>
